@@ -13,13 +13,21 @@
  * 走老路径（否则一次描述符手抖会把普通群聊也拖成 2 小时超时）。
  */
 
-import { findCli } from '../../../detectors/cli-registry';
+import { ARC_NODE_TIMEOUT_MS, findCli, type CliDescriptor } from '../../../detectors/cli-registry';
+
+export { ARC_NODE_TIMEOUT_MS };
 
 /**
- * 长任务 CLI 的 DAG 单节点超时（2 小时）。
- * 23 阶段管线含检索、实验、写作、编译，正常跑完就在 1 小时量级。
+ * 长任务 CLI 的 DAG 单节点**默认**超时（2 小时）。
+ * 描述符可以用 `long_running_timeout_ms` 单独放宽（AutoResearchClaw 是 24 小时）。
  */
 export const LONG_RUNNING_NODE_TIMEOUT_MS = 2 * 60 * 60 * 1000;
+
+/** executor `cli:<id>` 对应的描述符；非 cli: 前缀或未知 id → undefined。 */
+function descriptorOf(executor: string): CliDescriptor | undefined {
+  if (typeof executor !== 'string' || !executor.startsWith('cli:')) return undefined;
+  return findCli(executor.slice(4));
+}
 
 /**
  * executor 是否指向一个 long_running CLI（`cli:<id>` 且 descriptor.long_running）。
@@ -30,8 +38,7 @@ export const LONG_RUNNING_NODE_TIMEOUT_MS = 2 * 60 * 60 * 1000;
  */
 export function isLongRunningExecutor(executor: string): boolean {
   try {
-    if (typeof executor !== 'string' || !executor.startsWith('cli:')) return false;
-    return findCli(executor.slice(4))?.long_running === true;
+    return descriptorOf(executor)?.long_running === true;
   } catch {
     return false;
   }
@@ -47,18 +54,28 @@ export function isLongRunningExecutor(executor: string): boolean {
  */
 export function isNoWorktreeExecutor(executor: string): boolean {
   try {
-    if (typeof executor !== 'string' || !executor.startsWith('cli:')) return false;
-    return findCli(executor.slice(4))?.no_worktree === true;
+    return descriptorOf(executor)?.no_worktree === true;
   } catch {
     return false;
   }
 }
 
 /**
+ * 长任务 CLI 的 DAG 单节点超时：描述符的 `long_running_timeout_ms` 优先，
+ * 没配或配得不合法（非正数 / NaN）一律回落到 2 小时默认值。
+ */
+export function longRunningNodeTimeoutMs(executor: string): number {
+  const configured = descriptorOf(executor)?.long_running_timeout_ms;
+  return typeof configured === 'number' && Number.isFinite(configured) && configured > 0
+    ? configured
+    : LONG_RUNNING_NODE_TIMEOUT_MS;
+}
+
+/**
  * DAG 调度参数按 executor 收敛：长任务 CLI → 放宽超时 + 关闭自动重试；
  * 其余 → 返回空对象（调用点展开后不传，走 runTeamDagFanout 默认 120s / 1）。
  *
- * 为什么关重试：管线型 CLI 在 120s 处被砍会留下半成品目录，重跑等于从零
+ * 为什么关重试：管线型 CLI 在超时处被砍会留下半成品目录，重跑等于从零
  * 再烧一遍额度和 GPU；宁可让它超时后显式失败，也不要静默重跑两遍。
  */
 export function dagTimeoutOptsFor(executor: string): {
@@ -66,5 +83,5 @@ export function dagTimeoutOptsFor(executor: string): {
   defaultMaxRetries?: number;
 } {
   if (!isLongRunningExecutor(executor)) return {};
-  return { nodeTimeoutMs: LONG_RUNNING_NODE_TIMEOUT_MS, defaultMaxRetries: 0 };
+  return { nodeTimeoutMs: longRunningNodeTimeoutMs(executor), defaultMaxRetries: 0 };
 }

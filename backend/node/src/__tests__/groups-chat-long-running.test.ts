@@ -21,6 +21,12 @@ import {
   isLongRunningExecutor,
   isNoWorktreeExecutor,
 } from '../application/conversations/chat-orchestrator';
+// 按 CLI 单独放宽的超时与它的取值函数直接从策略模块导入（chat-orchestrator 是
+// 行数棘轮基线文件，不为 re-export 多加一行）。
+import {
+  ARC_NODE_TIMEOUT_MS,
+  longRunningNodeTimeoutMs,
+} from '../application/adapters/transport/cli-policy';
 
 describe('isLongRunningExecutor', () => {
   it('cli:autoresearchclaw（23 阶段研究管线）判为长任务', () => {
@@ -57,14 +63,21 @@ describe('isNoWorktreeExecutor', () => {
 });
 
 describe('dagTimeoutOptsFor', () => {
-  it('长任务 CLI：2 小时超时 + 关闭自动重试', () => {
+  it('长任务 CLI：放宽超时 + 关闭自动重试', () => {
     expect(dagTimeoutOptsFor('cli:autoresearchclaw')).toEqual({
-      nodeTimeoutMs: LONG_RUNNING_NODE_TIMEOUT_MS,
+      nodeTimeoutMs: ARC_NODE_TIMEOUT_MS,
       defaultMaxRetries: 0,
     });
   });
 
-  it('超时取 2 小时（不是 120s 的倍数级误配）', () => {
+  it('ARC 带 H100 实验要跑大半天到一天：单独放宽到 24 小时（默认 2 小时会拦腰砍掉）', () => {
+    expect(ARC_NODE_TIMEOUT_MS).toBe(24 * 60 * 60 * 1000);
+    expect(ARC_NODE_TIMEOUT_MS).toBeGreaterThan(LONG_RUNNING_NODE_TIMEOUT_MS);
+  });
+
+  it('没单独配置的长任务 CLI 仍取 2 小时默认值（不是 120s 的倍数级误配）', () => {
+    expect(longRunningNodeTimeoutMs('cli:autoresearchclaw')).toBe(ARC_NODE_TIMEOUT_MS);
+    expect(longRunningNodeTimeoutMs('cli:some-other-long-runner')).toBe(LONG_RUNNING_NODE_TIMEOUT_MS);
     expect(LONG_RUNNING_NODE_TIMEOUT_MS).toBe(2 * 60 * 60 * 1000);
   });
 

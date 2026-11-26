@@ -89,6 +89,12 @@ export interface CliDescriptor {
    */
   long_running?: boolean;
   /**
+   * 长任务 CLI 的 DAG 单节点超时（毫秒），缺省取 cli-policy 的 2 小时。
+   * 23 阶段研究管线带上远端 GPU 实验要跑大半天到一天，按 CLI 单独放宽；
+   * 语义不变：超时即显式失败，不自动重试。
+   */
+  long_running_timeout_ms?: number;
+  /**
    * true = 群聊不为此 CLI 建 git worktree 隔离。管线型 CLI 自己管理产物目录结构，
    * 被塞进 `.shadowflow/worktrees/<agent>` 后用户找不到产物、按相对路径写死的
    * config 也会失效。
@@ -110,6 +116,13 @@ export interface CliDescriptor {
   /** 卸载引导文案（不可自动卸载时展示，如 gh extension remove …）。 */
   uninstall_cmd?: string;
 }
+
+/**
+ * AutoResearchClaw 的 DAG 单节点超时：24 小时。
+ * 文献 + 代码生成 + H100 上的多轮实验 + 写作；光文献与代码生成就约 1 小时，
+ * 默认 2 小时会在实验阶段把它拦腰砍掉（半成品目录 + 白烧一遍额度与 GPU）。
+ */
+export const ARC_NODE_TIMEOUT_MS = 24 * 60 * 60 * 1000;
 
 /**
  * 20 known AI CLIs (AC-2). Order matters for `cli:auto` — first detected wins.
@@ -503,6 +516,7 @@ export const KNOWN_CLIS: CliDescriptor[] = [
     bare_prompt: true,
     env_defaults: { PYTHONUNBUFFERED: '1', PYTHONIOENCODING: 'utf-8' },
     long_running: true,
+    long_running_timeout_ms: ARC_NODE_TIMEOUT_MS,
     no_worktree: true,
   },
 ];
