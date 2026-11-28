@@ -72,6 +72,7 @@ import "./src/shared/styles/settings-scoped.css";
 import "./src/shared/styles/views-scoped.css";
 import { SettingsSheet, type SettingsSection } from "@/settings/SettingsSheet";
 import { useWorkspace } from "@/shared/data/useWorkspace";
+import { NavCard } from "@/shared/ui/NavCard";
 import { downloadJson } from "@/shared/ui/download";
 import { SETTINGS_SEED } from "@/shared/data/defaults";
 import { I18nProvider, useI18n } from "@/shared/i18n";
@@ -1239,8 +1240,12 @@ export default function ProductApp() {
         </div>
 
         <div className="sf-dialogue-wrap">
-          <button
-            className={`sf-dialogue-button ${view === "chat" ? "active" : ""}`}
+          <NavCard
+            icon={<MessageSquare size={15} />}
+            label="对话"
+            selected={view === "chat"}
+            chevron
+            ariaExpanded={view === "chat" && panelOpen}
             onClick={() => {
               if (view !== "chat") {
                 setView("chat");
@@ -1249,58 +1254,53 @@ export default function ProductApp() {
                 setPanelOpen(!panelOpen);
               }
             }}
-            aria-expanded={view === "chat" && panelOpen}
-          >
-            <MessageSquare size={15} />
-            <span>对话</span>
-            <ChevronDown size={15} />
-          </button>
+          />
         </div>
 
         <nav className="sf-primary-nav">
-          <button className={view === "agents" ? "active" : ""} onClick={() => navigate("agents")}>
-            <Users size={15} />
-            <span>{viewCopy.agents.title}</span>
-          </button>
-          <button
-            className={view === "knowledge" ? "active" : ""}
+          <NavCard
+            icon={<Users size={15} />}
+            label={viewCopy.agents.title}
+            selected={view === "agents"}
+            onClick={() => navigate("agents")}
+          />
+          <NavCard
+            icon={<Library size={15} />}
+            label="知识库"
+            selected={view === "knowledge"}
             onClick={() => navigate("knowledge")}
-          >
-            <Library size={15} />
-            <span>知识库</span>
-          </button>
+          />
         </nav>
 
         <div className="sf-rail-section">
           <p>工作空间</p>
-          <button
-            className={view === "projects" ? "active" : ""}
+          <NavCard
+            icon={<Folder size={15} />}
+            label="备忘"
+            selected={view === "projects"}
             onClick={() => navigate("projects")}
-          >
-            <Folder size={15} />
-            <span>备忘</span>
-          </button>
-          <button
-            className={view === "schedules" ? "active" : ""}
+          />
+          <NavCard
+            icon={<Clock size={15} />}
+            label="定时任务"
+            selected={view === "schedules"}
             onClick={() => navigate("schedules")}
-          >
-            <Clock size={15} />
-            <span>定时任务</span>
-          </button>
-          <button className={view === "news" ? "active" : ""} onClick={() => navigate("news")}>
-            <Newspaper size={15} />
-            <span>新闻</span>
-          </button>
+          />
+          <NavCard
+            icon={<Newspaper size={15} />}
+            label="新闻"
+            selected={view === "news"}
+            onClick={() => navigate("news")}
+          />
         </div>
 
         <div className="sf-rail-foot">
-          <button
-            className={view === "settings" ? "active" : ""}
+          <NavCard
+            icon={<Settings size={15} />}
+            label="设置"
+            selected={view === "settings" || view === "settings-admin"}
             onClick={() => navigate("settings")}
-          >
-            <Settings size={15} />
-            <span>设置</span>
-          </button>
+          />
           {auth.user ? (
             <div className="sf-account sf-account--user" ref={accountRef}>
               <button
