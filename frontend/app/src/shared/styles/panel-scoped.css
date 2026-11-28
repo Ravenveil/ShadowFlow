@@ -244,7 +244,7 @@ body.sf-panel-resizing {
   line-height: 1.5;
 }
 
-[data-theme='clean'] .pfp .panel {
+[data-theme='clean'] .pfp, [data-sf-theme='clean'] .pfp .panel {
   background: var(--bg-sunken);
 }
 
@@ -308,7 +308,7 @@ body.sf-panel-resizing {
   color: var(--ink-2);
 }
 
-[data-theme='ink'] .pfp .panel-sec-head > span:first-child {
+[data-theme='ink'] .pfp, [data-sf-theme='ink'] .pfp .panel-sec-head > span:first-child {
   font-family: var(--font-mono);
   font-size: 10px;
   letter-spacing: var(--tracking-label);
@@ -500,7 +500,7 @@ body.sf-panel-resizing {
   border: 1px solid var(--line);
 }
 
-[data-theme='ink'] .pfp .panel-soul-text {
+[data-theme='ink'] .pfp, [data-sf-theme='ink'] .pfp .panel-soul-text {
   border-left: 2px solid var(--accent);
   box-shadow: var(--shadow-card-sm);
   border-radius: var(--radius-sm);
@@ -615,7 +615,7 @@ body.sf-panel-resizing {
   box-shadow: var(--shadow-card-sm);
 }
 
-[data-theme='ink'] .pfp .panel-run {
+[data-theme='ink'] .pfp, [data-sf-theme='ink'] .pfp .panel-run {
   border-color: var(--edge);
   border-radius: var(--radius-xs);
 }
@@ -711,13 +711,13 @@ body.sf-panel-resizing {
   color: var(--bg);
 }
 
-[data-theme='ink'] .pfp .panel-tabs button[data-active='true'] {
+[data-theme='ink'] .pfp, [data-sf-theme='ink'] .pfp .panel-tabs button[data-active='true'] {
   background: var(--ink);
   color: var(--bg);
 }
 
-[data-theme='clean'] .pfp .panel-tabs button[data-active='true'],
-[data-theme='night'] .pfp .panel-tabs button[data-active='true'] {
+[data-theme='clean'] .pfp, [data-sf-theme='clean'] .pfp .panel-tabs button[data-active='true'],
+[data-theme='night'] .pfp, [data-sf-theme='night'] .pfp .panel-tabs button[data-active='true'] {
   background: var(--accent);
   color: var(--accent-ink);
 }
@@ -735,8 +735,8 @@ body.sf-panel-resizing {
   cursor: pointer;
 }
 
-[data-theme='ink'] .pfp .panel-sec-head > span:first-child,
-[data-theme='night'] .pfp .panel-sec-head > span:first-child {
+[data-theme='ink'] .pfp, [data-sf-theme='ink'] .pfp .panel-sec-head > span:first-child,
+[data-theme='night'] .pfp, [data-sf-theme='night'] .pfp .panel-sec-head > span:first-child {
   font-family: var(--font-mono);
   font-size: 10px;
   letter-spacing: var(--tracking-label);
@@ -744,7 +744,7 @@ body.sf-panel-resizing {
   color: var(--accent);
 }
 
-[data-theme='clean'] .pfp .panel-sec-head > span:first-child {
+[data-theme='clean'] .pfp, [data-sf-theme='clean'] .pfp .panel-sec-head > span:first-child {
   font-size: 11.5px;
   font-weight: 650;
   color: var(--ink-2);
@@ -832,8 +832,8 @@ body.sf-panel-resizing {
   color: var(--ink-3);
 }
 
-[data-theme='ink'] .pfp .panel-usage-k,
-[data-theme='night'] .pfp .panel-usage-k {
+[data-theme='ink'] .pfp, [data-sf-theme='ink'] .pfp .panel-usage-k,
+[data-theme='night'] .pfp, [data-sf-theme='night'] .pfp .panel-usage-k {
   font-family: var(--font-mono);
   font-size: 10px;
   letter-spacing: 0.08em;
@@ -1050,13 +1050,13 @@ body.sf-panel-resizing {
 }
 
 /* 墨橙主题是硬边风：选中那块用 accent 硬边，不用柔和加深。 */
-[data-theme='ink'] .pfp .panel-tab[data-active='true'] .panel-tab-box {
+[data-theme='ink'] .pfp, [data-sf-theme='ink'] .pfp .panel-tab[data-active='true'] .panel-tab-box {
   color: var(--accent);
   border-color: var(--accent);
   background: var(--bg-elev);
   box-shadow: 2px 2px 0 var(--accent);
 }
-[data-theme='ink'] .pfp .panel-tab[data-active='true'] {
+[data-theme='ink'] .pfp, [data-sf-theme='ink'] .pfp .panel-tab[data-active='true'] {
   color: var(--accent);
 }
 
@@ -1483,7 +1483,7 @@ body.sf-panel-resizing {
   transition: border-color 0.14s ease, transform 0.1s ease, box-shadow 0.14s ease;
 }
 
-[data-theme='ink'] .pfp .dag-node {
+[data-theme='ink'] .pfp, [data-sf-theme='ink'] .pfp .dag-node {
   border-radius: var(--radius-xs);
   border-color: var(--edge);
   box-shadow: var(--shadow-card-sm);
@@ -1498,7 +1498,7 @@ body.sf-panel-resizing {
   box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
-[data-theme='ink'] .pfp .dag-node[data-on='true'] {
+[data-theme='ink'] .pfp, [data-sf-theme='ink'] .pfp .dag-node[data-on='true'] {
   transform: translate(-1px, -1px);
   box-shadow: 3px 3px 0 var(--edge);
 }

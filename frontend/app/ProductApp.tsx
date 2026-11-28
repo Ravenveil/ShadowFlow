@@ -2789,7 +2789,8 @@ function TaskStatusPanel({
   );
 
   return (
-    <div className={`sf-task-panel${side ? " sf-task-panel--side" : ""}`}>
+    /* .pfp = paper 右栏样式作用域（panel-scoped.css）：tab 图标盒/卡片/步骤全走 paper 原版。 */
+    <div className={`pfp sf-task-panel${side ? " sf-task-panel--side" : ""}`}>
       {tabsBar}
 
       <div className="sf-task-body panel-scroll">
