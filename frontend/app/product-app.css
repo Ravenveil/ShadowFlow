@@ -96,10 +96,14 @@
       border-color 0.15s,
       box-shadow 0.15s;
   }
-  .sf-dialogue-button:hover,
+  /* 用户定调（2026-11-28）：选中 = 白底细边卡片（无红）；红色只在悬停时出现 */
+  .sf-dialogue-button:hover {
+    border-color: #ffc3b3;
+    background: #ffebe4;
+  }
   .sf-dialogue-button.active {
-    border-color: #ff9b83;
-    background: #fff8f4;
+    border-color: #d4cec2;
+    background: #fffdfb;
     box-shadow: 0 4px 14px -10px rgba(0, 0, 0, 0.35);
   }
   .sf-dialogue-button > svg:last-child {
@@ -460,16 +464,16 @@
     font-size: 13px;
     text-align: left;
   }
+  /* 用户定调（2026-11-28）：悬停出现浅红，选中是白底细边卡片（无红） */
   .sf-primary-nav button:hover,
   .sf-rail-section button:hover,
   .sf-rail-foot > button:hover {
-    background: #e9e9e7;
+    background: #ffebe4;
     color: #222226;
   }
-  /* 用户定调（2026-11-28）：选中效果与「对话」完全一致（浅红底+红描边） */
   .sf-primary-nav button.active {
-    border: 1px solid #ff9b83;
-    background: #fff8f4;
+    border: 1px solid #d4cec2;
+    background: #fffdfb;
     color: #17162d;
     font-weight: 700;
     box-shadow: 0 4px 14px -10px rgba(0, 0, 0, 0.35);
@@ -2252,8 +2256,8 @@
 
   .sf-rail-section button.active,
   .sf-rail-foot > button.active {
-    border: 1px solid #ff9b83;
-    background: #fff8f4;
+    border: 1px solid #d4cec2;
+    background: #fffdfb;
     color: #17162d;
     font-weight: 700;
     box-shadow: 0 4px 14px -10px rgba(0, 0, 0, 0.35);
