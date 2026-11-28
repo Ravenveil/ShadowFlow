@@ -1014,9 +1014,10 @@ body.sf-panel-resizing {
   justify-content: center;
   width: 44px;
   height: 44px;
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   border-radius: 12px;
-  background: var(--bg-elev);
+  /* 用户定调（2026-11-28）：非选中盒与面板背景一致（无灰块割裂），只有选中/悬停才出框 */
+  background: transparent;
   color: var(--ink-3);
   transition: color 0.16s ease, background 0.16s ease, border-color 0.16s ease;
 }
