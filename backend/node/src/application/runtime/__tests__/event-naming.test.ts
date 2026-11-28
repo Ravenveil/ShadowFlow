@@ -61,14 +61,14 @@ function check(label: string, cond: boolean, detail?: string): void {
 
 /** run-session 链的生产发射面。新增发射文件时同步此清单与命名表。 */
 const WIRE_EMITTERS = [
-  'src/routes/runs/run-sessions/index.ts',
-  'src/routes/runs/run-sessions/registry.ts',
-  'src/lib/timeline-projector.ts',
-  'src/lib/timeline-replay.ts',
-  'src/assembly/assembler.ts',
-  'src/parsers/parser.ts',
-  'src/lib/tool-approval.ts',
-  'src/lib/tool-runner.ts',
+  'src/application/runs/sessions-src/index.ts',
+  'src/application/runs/sessions-src/registry.ts',
+  'src/application/runtime/timeline-projector.ts',
+  'src/application/runtime/timeline-replay.ts',
+  'src/application/skills/assembly/assembler.ts',
+  'src/application/adapters/cli-parsers/parser.ts',
+  'src/application/runtime/tool-approval.ts',
+  'src/application/runtime/tool-runner.ts',
 ];
 
 const docPath = path.join(REPO_ROOT, 'docs', 'EVENT_NAMING.md');
@@ -140,7 +140,7 @@ if (existsSync(pyEventLog)) {
 }
 
 // ── D. message kind → 表 §3 ────────────────────────────────────────────────
-const projector = readFileSync(path.join(SERVER_ROOT, 'src', 'lib', 'timeline-projector.ts'), 'utf-8');
+const projector = readFileSync(path.join(SERVER_ROOT, 'src', 'application', 'runtime', 'timeline-projector.ts'), 'utf-8');
 const kinds = new Set<string>();
 for (const m of projector.matchAll(/kind:\s*'([a-z_-]+)'/g)) kinds.add(m[1]!);
 const sec3 = doc.split('## 3.')[1]?.split('## 4.')[0] ?? '';

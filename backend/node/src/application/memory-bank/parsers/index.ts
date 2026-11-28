@@ -17,6 +17,7 @@ import { parseTextUnits } from './text';
 import { parseHtmlUnits } from './html';
 import { parseCsvUnits } from './csv';
 import { parseJsonUnits } from './json';
+import { parsePdfUnits } from './pdf';
 
 export function parseUnits(filename: string, data: Buffer, mime_type: string): Unit[] {
   const suffix = safeSuffix(filename);
@@ -39,6 +40,13 @@ export function parseUnits(filename: string, data: Buffer, mime_type: string): U
     return parseJsonUnits(filename, data, suffix === '.jsonl');
   }
   throw new MemoryBankError('UNSUPPORTED_FORMAT', `Unsupported extension: ${suffix}`, 415);
+}
+
+/** 异步分派：PDF 抽取（pdfjs）按需 await，其余格式与 parseUnits 同步语义。 */
+export async function parseUnitsAsync(filename: string, data: Buffer, mime_type: string): Promise<Unit[]> {
+  const suffix = safeSuffix(filename);
+  if (suffix === '.pdf') return parsePdfUnits(filename, data);
+  return parseUnits(filename, data, mime_type);
 }
 
 export { parseTextUnits, parseHtmlUnits, parseCsvUnits, parseJsonUnits };

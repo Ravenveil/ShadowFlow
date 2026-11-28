@@ -36,12 +36,12 @@ const PY_PORT = 8000;
 const args = new Set(process.argv.slice(2));
 
 // 默认跑 frontend/app（merged 版对话工作台，端口 3008，直接连 8002）。
-// --paper 跑 frontend/paper（论文版数据驱动前端，可回退）。
-// --legacy 回旧前端 frontend/legacy（3007）。--mock 搭配 --paper 用演示数据（不连后端）。
-const PAPER = args.has('--paper');
-const LEGACY = args.has('--legacy');
+// --paper/--legacy 旗标已废弃（paper 并入 app，legacy 删除）。
+// 
+const PAPER = false; // paper 已并入 app（2026-11-28）
+const LEGACY = false; // legacy 已删除（2026-11-28）
 const PAPER_MOCK = PAPER && args.has('--mock');
-const WEB_DIR = LEGACY ? 'frontend/legacy' : PAPER ? 'frontend/paper' : 'frontend/app';
+const WEB_DIR = 'frontend/app';
 const WEB_PORT = LEGACY ? 3007 : 3008;
 
 const OPEN_BROWSER = !args.has('--no-open');

@@ -298,6 +298,78 @@
     flex-direction: column;
     gap: 2px;
   }
+  /* 项目行容器：容纳行本体 + 悬停快捷按钮（仿 ZCode，2026-11-28） */
+  .sf-folder-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .sf-folder-item .sf-folder-row {
+    flex: 1;
+    min-width: 0;
+  }
+  .sf-folder-quick {
+    display: none;
+    align-items: center;
+    gap: 2px;
+    flex: none;
+  }
+  .sf-folder-item:hover .sf-folder-quick,
+  .sf-folder-item:focus-within .sf-folder-quick {
+    display: inline-flex;
+  }
+  .sf-folder-quick button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border: none;
+    border-radius: 7px;
+    background: none;
+    color: #a8a3b0;
+    cursor: pointer;
+  }
+  .sf-folder-quick button:hover {
+    background: #ece7de;
+    color: #17162d;
+  }
+  /* 项目内新建会话 / 重命名的内联表单 */
+  .sf-project-action-form {
+    display: flex;
+    gap: 5px;
+    margin: 2px 0 4px 30px;
+  }
+  .sf-project-action-form input {
+    flex: 1;
+    min-width: 0;
+    height: 26px;
+    border: 1px solid #ddd8cb;
+    border-radius: 7px;
+    padding: 0 8px;
+    font-size: 11px;
+    background: #fff;
+    color: #17162d;
+  }
+  .sf-project-action-form input:focus {
+    outline: none;
+    border-color: #ffc3b3;
+  }
+  .sf-project-action-form button {
+    height: 26px;
+    padding: 0 9px;
+    border: none;
+    border-radius: 7px;
+    background: #17162d;
+    color: #f3f0e9;
+    font-size: 10.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .sf-project-action-form button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
   .sf-folder-row {
     width: 100%;
     height: 31px;
@@ -394,10 +466,13 @@
     background: #e9e9e7;
     color: #222226;
   }
+  /* 用户定调（2026-11-28）：选中效果与「对话」完全一致（浅红底+红描边） */
   .sf-primary-nav button.active {
-    background: #e5e5e2;
-    color: #222226;
+    border: 1px solid #ff9b83;
+    background: #fff8f4;
+    color: #17162d;
     font-weight: 700;
+    box-shadow: 0 4px 14px -10px rgba(0, 0, 0, 0.35);
   }
   .sf-count {
     border-radius: 999px;
@@ -2177,9 +2252,11 @@
 
   .sf-rail-section button.active,
   .sf-rail-foot > button.active {
-    background: #e3ddd2;
+    border: 1px solid #ff9b83;
+    background: #fff8f4;
     color: #17162d;
     font-weight: 700;
+    box-shadow: 0 4px 14px -10px rgba(0, 0, 0, 0.35);
   }
 
   .sf-page-heading {
@@ -8694,16 +8771,18 @@ html[data-sf-theme="night"] {
   padding: 3px;
   background: #ebe9e3;
 }
+/* 用户定调（2026-11-28）：tab = 上图标下文字（对齐 paper AgentPanel 右栏） */
 .panel-tab {
   min-width: 0;
-  height: 30px;
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  border-radius: 8px;
+  gap: 3px;
+  border-radius: 10px;
+  padding: 5px 10px 4px;
   color: #7d7a84;
-  font-size: 12px;
+  font-size: 10px;
   font-weight: 600;
   white-space: nowrap;
   transition:
@@ -8711,13 +8790,29 @@ html[data-sf-theme="night"] {
     color 0.14s ease,
     box-shadow 0.14s ease;
 }
+.panel-tab-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  background: transparent;
+  transition: background 0.14s ease, color 0.14s ease;
+}
 .panel-tab:hover {
   color: var(--sf-text, #14131a);
 }
+.panel-tab:hover .panel-tab-box {
+  background: rgba(20, 19, 26, 0.05);
+}
 .panel-tab[data-active="true"] {
-  background: #fff;
   color: var(--sf-purple, #ff5e3a);
-  box-shadow: 0 1px 3px rgba(20, 19, 26, 0.1);
+  box-shadow: none;
+}
+.panel-tab[data-active="true"] .panel-tab-box {
+  background: var(--sf-accent-soft, #ffebe4);
+  color: var(--sf-purple, #ff5e3a);
 }
 [data-sf-theme="clean"] .panel-tab-track {
   background: #f1effa;
@@ -9749,3 +9844,54 @@ html[data-sf-theme="night"] {
 
 
 
+
+/* ── paper 设置视图宿主（.pfp 作用域内的 settings-mask/dialog 由 settings-scoped.css 出） ── */
+.sf-paper-settings {
+  position: relative;
+  min-height: 100%;
+}
+.sf-paper-settings-bar {
+  position: absolute;
+  top: 14px;
+  right: 18px;
+  z-index: 30;
+}
+.sf-ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid #ddd8cb;
+  border-radius: 9px;
+  background: #fff;
+  color: #17162d;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sf-ghost-btn:hover {
+  border-color: #ffc3b3;
+  color: #ff5e3a;
+}
+.sf-admin-settings-wrap {
+  position: relative;
+  min-height: 100%;
+}
+.sf-admin-settings-bar {
+  position: absolute;
+  top: 14px;
+  left: 18px;
+  z-index: 30;
+}
+
+/* paper 文献库：第二栏（包列表）+ 正文双栏布局 */
+.sf-paper-settings pfp, .pfp-know {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  min-height: 100%;
+}
+.pfp-know > .pane {
+  border-right: 1px solid #ddd8cb;
+  background: #f6f3ec;
+}

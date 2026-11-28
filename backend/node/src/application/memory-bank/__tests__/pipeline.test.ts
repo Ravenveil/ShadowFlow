@@ -48,7 +48,7 @@ describe('memory-bank v1 端到端', () => {
       '华东区域 Q3 续费率为 91%，合同编号 SF-2026-Q3-0091。\n' +
       'The renewal rate for East China is 91 percent. 合同金额：人民币 120 万元整。\n\n' +
       '第二段：南西区流失率 3%，重点客户 A-1002 需要重点跟进。';
-    const ingested = service.ingestTextTyped(packId, text, { source_name: '续费结论.md' });
+    const ingested = await service.ingestTextTyped(packId, text, { source_name: '续费结论.md' });
     expect(ingested.source_id).toBeTruthy();
     expect(ingested.chunk_count).toBeGreaterThan(0);
     expect(ingested.unit_count).toBeGreaterThan(0);
@@ -87,8 +87,8 @@ describe('memory-bank v1 端到端', () => {
     const packId = randomBytes(16).toString('hex');
     service.createPack('去重包', '', {}, packId);
     const text = '重复内容检测：版本链与 checksum 幂等去重。Version chain dedup check 12345。';
-    const first = service.ingestTextTyped(packId, text, { source_name: 'dup.txt' });
-    const second = service.ingestTextTyped(packId, text, { source_name: 'dup.txt' });
+    const first = await service.ingestTextTyped(packId, text, { source_name: 'dup.txt' });
+    const second = await service.ingestTextTyped(packId, text, { source_name: 'dup.txt' });
     expect(second.deduplicated).toBe(true);
     expect(second.source_id).toBe(first.source_id);
     expect(service.listSources(packId, false)).toHaveLength(1);
@@ -98,8 +98,8 @@ describe('memory-bank v1 端到端', () => {
     const service = await svc();
     const packId = randomBytes(16).toString('hex');
     service.createPack('版本包', '', {}, packId);
-    const v1 = service.ingestTextTyped(packId, '第一版内容 alpha', { source_name: 'doc.txt' });
-    const v2 = service.ingestTextTyped(packId, '第二版内容 beta', { source_name: 'doc.txt' });
+    const v1 = await service.ingestTextTyped(packId, '第一版内容 alpha', { source_name: 'doc.txt' });
+    const v2 = await service.ingestTextTyped(packId, '第二版内容 beta', { source_name: 'doc.txt' });
     expect(v2.version).toBe(2);
     expect(v2.supersedes).toBe(v1.source_id);
     expect(v2.is_latest).toBe(true);
@@ -119,7 +119,7 @@ describe('memory-bank v1 端到端', () => {
     const service = await svc();
     const packId = randomBytes(16).toString('hex');
     service.createPack('生命周期包', '', {}, packId);
-    service.ingestTextTyped(packId, '统计验证内容 stats-check 9999。', { source_name: 's.txt' });
+    await service.ingestTextTyped(packId, '统计验证内容 stats-check 9999。', { source_name: 's.txt' });
     const got = service.getPack(packId);
     expect(got.stats.sources).toBe(1);
     expect(got.stats.chunks).toBeGreaterThan(0);
@@ -137,18 +137,17 @@ describe('memory-bank v1 端到端', () => {
     expect(() => service.query(packId, { query: '任意' })).toThrow(/not found/);
   });
 
-  it('UNSUPPORTED_FORMAT 415：xlsx/pdf/png 登记但不支持', async () => {
+  it('UNSUPPORTED_FORMAT 415：xlsx/png 登记但不支持（pdf 2026-11-28 起已支持）', async () => {
     const service = await svc();
     const packId = randomBytes(16).toString('hex');
     service.createPack('格式包', '', {}, packId);
     for (const [name, body] of [
       ['table.xlsx', Buffer.from('PK\x03\x04')],
-      ['doc.pdf', Buffer.from('%PDF-1.4')],
       ['img.png', Buffer.from([0x89, 0x50, 0x4e, 0x47])],
       ['unknown.zzz', Buffer.from('data')],
     ] as Array<[string, Buffer]>) {
       try {
-        service.ingestFileTyped(packId, body, name, '', {}, true);
+        await service.ingestFileTyped(packId, body, name, '', {}, true);
         expect.unreachable(`${name} should be rejected`);
       } catch (err) {
         expect((err as Error).message).toMatch(/Unsupported/i);
@@ -162,8 +161,8 @@ describe('memory-bank v1 端到端', () => {
     const service = await svc();
     const packId = randomBytes(16).toString('hex');
     service.createPack('过滤包', '', {}, packId);
-    const s1 = service.ingestTextTyped(packId, '过滤内容一 filter-one 1111。', { source_name: 'a.txt' });
-    service.ingestTextTyped(packId, '过滤内容二 filter-two 2222。', { source_name: 'b.txt' });
+    const s1 = await service.ingestTextTyped(packId, '过滤内容一 filter-one 1111。', { source_name: 'a.txt' });
+    await service.ingestTextTyped(packId, '过滤内容二 filter-two 2222。', { source_name: 'b.txt' });
     const scoped = service.query(packId, {
       query: '过滤内容',
       top_k: 5,

@@ -44,11 +44,16 @@ function sendError(res: Response, err: unknown): void {
   });
 }
 
-/** 同步 handler 包装：任何 throw 进 sendError，不让异常炸 express 默认栈。 */
-function sync(fn: (req: Request, res: Response) => void): (req: Request, res: Response) => void {
+/** 同步/异步 handler 包装：任何 throw（含 promise rejection）进 sendError。 */
+function sync(
+  fn: (req: Request, res: Response) => void | Promise<void>,
+): (req: Request, res: Response) => void {
   return (req, res) => {
     try {
-      fn(req, res);
+      const out = fn(req, res);
+      if (out && typeof (out as Promise<void>).catch === 'function') {
+        (out as Promise<void>).catch((err) => sendError(res, err));
+      }
     } catch (err) {
       sendError(res, err);
     }
@@ -272,10 +277,9 @@ export function createMemoryBankRouter(): Router {
   // 7. POST /packs/:packId/text
   router.post(
     '/packs/:packId/text',
-    sync((req, res) => {
+    sync(async (req, res) => {
       const body = parseTextBody(req.body);
-      const result: SourceDict & { pack_id: string; deduplicated: boolean } =
-        service.ingestTextTyped(req.params.packId, body.text, body);
+      const result = await service.ingestTextTyped(req.params.packId, body.text, body);
       res.json(envelope(result));
     }),
   );
@@ -290,12 +294,12 @@ export function createMemoryBankRouter(): Router {
         return;
       }
       parseMultipart(req)
-        .then((parsed) => {
+        .then(async (parsed) => {
           const metadata = parseMetadataForm(parsed.fields.metadata);
           if (parsed.file.buffer.length > MEMORY_CONFIG.max_file_bytes) {
             throw new MemoryBankError('FILE_TOO_LARGE', 'Uploaded file exceeds the configured limit', 413);
           }
-          const result = service.ingestFileTyped(
+          const result = await service.ingestFileTyped(
             req.params.packId,
             parsed.file.buffer,
             parsed.file.filename,
@@ -312,9 +316,9 @@ export function createMemoryBankRouter(): Router {
   // 9. POST /packs/:packId/folders → 201
   router.post(
     '/packs/:packId/folders',
-    sync((req, res) => {
+    sync(async (req, res) => {
       const body = parseFolderBody(req.body);
-      const result = service.ingestFolderTyped(req.params.packId, body.path, body);
+      const result = await service.ingestFolderTyped(req.params.packId, body.path, body);
       res.status(201).json(envelope(result, { count: result.total }));
     }),
   );

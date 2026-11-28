@@ -148,30 +148,30 @@ export function query(
   return queryPack(packId, body.query, body);
 }
 
-export function ingestTextTyped(
+export async function ingestTextTyped(
   packId: string,
   text: string,
   opts: IngestOptions = {},
-): SourceDict & { pack_id: string; deduplicated: boolean } {
+): Promise<SourceDict & { pack_id: string; deduplicated: boolean }> {
   return ingestText(packId, text, opts);
 }
 
-export function ingestFileTyped(
+export async function ingestFileTyped(
   packId: string,
   data: Buffer,
   filename: string,
   mimeType: string,
   metadata: Record<string, unknown> = {},
   deduplicate = true,
-): SourceDict & { pack_id: string; deduplicated: boolean } {
+): Promise<SourceDict & { pack_id: string; deduplicated: boolean }> {
   return ingestFile(packId, data, filename, mimeType, metadata, deduplicate);
 }
 
-export function ingestFolderTyped(
+export async function ingestFolderTyped(
   packId: string,
   folder: string,
   opts: FolderOptions = {},
-): FolderIngestResult {
+): Promise<FolderIngestResult> {
   return ingestFolder(packId, folder, opts);
 }
 

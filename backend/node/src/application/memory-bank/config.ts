@@ -29,8 +29,8 @@ export const MB_SCHEMA = 'shadowflow.memory_bank/1';
 export const MB_DB_VERSION = 1;
 
 /**
- * v1 支持的扩展名（team-lead 裁剪）：txt/md/markdown/log/json/jsonl/html/htm/csv。
- * xlsx/xlsm/docx/pdf/图片在白名单里但解析器未实现 → UNSUPPORTED_FORMAT 415，
+ * 支持的扩展名（2026-11-28 起含 .pdf —— 文献库）：pdf 走 pdfjs 文本抽取。
+ * docx/xlsx/图片在白名单里但解析器未实现 → UNSUPPORTED_FORMAT 415，
  * 与 Python 对未知扩展名的行为一致（清晰报错，不静默）。
  * _check_ooxml 留待二期（ooxml.ts）。
  */
@@ -40,10 +40,11 @@ export const P0_EXTENSIONS = new Set([
   '.json', '.jsonl',
   '.html', '.htm',
   '.csv',
+  '.pdf',
 ]);
-/** 支持登记（metadata/去重/版本化），但 v1 解析不了 → 415。 */
+/** 支持登记（metadata/去重/版本化），但解析不了 → 415。 */
 export const KNOWN_BUT_UNSUPPORTED = new Set([
-  '.xlsx', '.xlsm', '.docx', '.pdf',
+  '.xlsx', '.xlsm', '.docx',
   '.png', '.jpg', '.jpeg', '.webp', '.bmp', '.tif', '.tiff',
 ]);
 

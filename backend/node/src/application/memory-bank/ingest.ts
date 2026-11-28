@@ -21,7 +21,7 @@ import { blobPath, loadManifest, manifestPath, packDir, safeSuffix, atomicWrite,
 import { connect, bumpRevision, closePack } from './db';
 import { invalidateVectorCache } from './vector';
 import { ftsText, nowIso, sha256Hex } from './text';
-import { parseUnits } from './parsers';
+import { parseUnitsAsync } from './parsers';
 import { buildParents, buildChildren } from './structure';
 import type {
   FolderIngestResult,
@@ -132,11 +132,11 @@ export function getBlob(packId: string, sha256: string): { data: Buffer; mimeTyp
 
 // ── 三入口 ───────────────────────────────────────────────────────────────────
 
-export function ingestText(
+export async function ingestText(
   packId: string,
   text: string,
   opts: IngestOptions = {},
-): SourceDict & { pack_id: string; deduplicated: boolean } {
+): Promise<SourceDict & { pack_id: string; deduplicated: boolean }> {
   if (!text || !text.trim()) {
     throw new MemoryBankError('EMPTY_TEXT', 'Cannot ingest empty text');
   }
@@ -152,14 +152,14 @@ export function ingestText(
   );
 }
 
-export function ingestFile(
+export async function ingestFile(
   packId: string,
   data: Buffer,
   filename: string,
   mimeArg: string,
   metadata: Record<string, unknown> = {},
   deduplicate = true,
-): SourceDict & { pack_id: string; deduplicated: boolean } {
+): Promise<SourceDict & { pack_id: string; deduplicated: boolean }> {
   if (!filename) {
     throw new MemoryBankError('FILENAME_REQUIRED', 'filename is required when uploading bytes');
   }
@@ -170,11 +170,11 @@ export function ingestFile(
   return ingestBytes(packId, data, filename, mime, metadata, deduplicate);
 }
 
-export function ingestFolder(
+export async function ingestFolder(
   packId: string,
   folder: string,
   opts: FolderOptions = {},
-): FolderIngestResult {
+): Promise<FolderIngestResult> {
   loadManifest(packId);
   const root = folder;
   if (!fs.existsSync(root)) {
@@ -238,7 +238,7 @@ export function ingestFolder(
           const data = fs.readFileSync(full);
           const metadata = { ...(opts.metadata ?? {}), source_path: rel };
           try {
-            const result = ingestFile(packId, data, path.basename(full), '', metadata, opts.deduplicate !== false);
+            const result = await ingestFile(packId, data, path.basename(full), '', metadata, opts.deduplicate !== false);
             if (result.deduplicated) {
               record.status = 'deduplicated';
               record.source_id = result.source_id;
@@ -289,14 +289,14 @@ function isKnownButUnsupported(suffix: string): boolean {
 
 // ── 核心事务管线（_ingest_bytes 直译） ───────────────────────────────────────
 
-function ingestBytes(
+async function ingestBytes(
   packId: string,
   data: Buffer,
   filenameRaw: string,
   mimeType: string,
   metadata: Record<string, unknown>,
   deduplicate: boolean,
-): SourceDict & { pack_id: string; deduplicated: boolean } {
+): Promise<SourceDict & { pack_id: string; deduplicated: boolean }> {
   loadManifest(packId);
   const filename = path.basename(filenameRaw).trim();
   if (!filename) {
@@ -355,7 +355,7 @@ function ingestBytes(
   );
 
   try {
-    const units: Unit[] = parseUnits(filename, data, mimeType);
+    const units: Unit[] = await parseUnitsAsync(filename, data, mimeType);
     if (units.length === 0) {
       throw new MemoryBankError('NO_CONTENT', 'Parser found no searchable content', 422);
     }

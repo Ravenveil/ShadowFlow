@@ -626,6 +626,29 @@ export async function createProject(name: string): Promise<unknown> {
   return apiFetch("/api/projects", { method: "POST", body: JSON.stringify({ name }) });
 }
 
+/** 重命名项目（PATCH /api/projects/:id，2026-11-28 项目树快捷编辑）。 */
+export async function renameProject(id: string, name: string): Promise<void> {
+  await apiFetch(`/api/projects/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ name }),
+  });
+}
+
+/** 删除项目（DELETE /api/projects/:id）。 */
+export async function deleteProject(id: string): Promise<void> {
+  await apiFetch(`/api/projects/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+/** 把群绑定到项目（PATCH /api/conversations/by-group/:gid）——项目里新建会话第二步。
+ *  2026-11-28 修正：paper 用的 /api/projects/by-group 是未迁移的 404 gap，
+ *  真实端点在 conversations 下（按群 id 回写会话归属项目，群无会话时 find-or-create）。 */
+export async function bindGroupToProject(gid: string, projectId: string): Promise<void> {
+  await apiFetch(`/api/conversations/by-group/${encodeURIComponent(gid)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ project_id: projectId }),
+  });
+}
+
 // ── 个人工作备忘/日程（2026-11-08）：「项目」页改造成个人备忘区 ──────────────
 
 export type SfMemo = {

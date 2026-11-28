@@ -17,6 +17,7 @@ import {
   BarChart3,
   BookOpen,
   Bot,
+  Brain,
   CalendarClock,
   Check,
   ChevronDown,
@@ -28,6 +29,8 @@ import {
   GitBranch,
   Keyboard,
   LayoutGrid,
+  Layers,
+  Package,
   Link2,
   LogOut,
   Menu,
@@ -61,6 +64,18 @@ import {
   Square,
 } from "lucide-react";
 import "./product-app.css";
+/* paper 迁移（2026-11-28）：设计令牌 + 右侧栏面板作用域样式（.pfp 前缀，见 panel-scoped.css 头注释） */
+import "./src/shared/theme/tokens.css";
+import "./src/shared/styles/panel-scoped.css";
+import "./src/shared/styles/settings-scoped.css";
+import "./src/shared/styles/views-scoped.css";
+import { SettingsSheet, type SettingsSection } from "@/settings/SettingsSheet";
+import { useWorkspace } from "@/shared/data/useWorkspace";
+import { downloadJson } from "@/shared/ui/download";
+import { SETTINGS_SEED } from "@/shared/data/defaults";
+import { I18nProvider, useI18n } from "@/shared/i18n";
+import KnowledgeLibView from "@/business/knowledge/KnowledgeView";
+import { KnowledgePane } from "@/business/knowledge/KnowledgePane";
 import AuthModal from "./src/AuthModal";
 import EmbeddingSection from "./src/EmbeddingSection";
 import RemoteExecSection from "./src/RemoteExecSection";
@@ -75,6 +90,9 @@ import {
   createGroup,
   createMemo,
   createProject,
+  deleteProject,
+  renameProject,
+  bindGroupToProject,
   getGroupDag,
   getAgent,
   patchAgent,
@@ -115,6 +133,16 @@ import {
   VIEW_COPY as viewCopy,
 } from "./src/content/app";
 import { PANEL, RUN_STATUS_TEXT, SOUL } from "./src/content/panel";
+/* paper 迁移（2026-11-28）：右侧栏管线观测 + 只读灵魂（.pfp 作用域样式） */
+import { PipelineView } from "@/runtime/panel/PipelineView";
+import { SoulPane } from "@/runtime/panel/SoulPane";
+import {
+  loadArcRuns,
+  loadArcPipeline,
+  readArcArtifact,
+  arcArtifactRawUrl,
+} from "@/shared/data/http/arc";
+import type { ArcPipelineView, ArcRunCard } from "@/shared/data/types";
 import { DEFAULT_TEAMS } from "./src/content/teams";
 import { TriggerMenu, type MenuItem, type TriggerMenuHandle } from "./src/composer/TriggerMenu";
 import { ModelPicker } from "./src/composer/ModelPicker";
@@ -134,7 +162,16 @@ function SfLoadTag({ state, okText }: { state: SfLoadState; okText?: string }) {
   return okText ? <p className="sf-live-tag on">{okText}</p> : null;
 }
 
-type View = "chat" | "agents" | "knowledge" | "news" | "biz" | "projects" | "schedules" | "settings";
+type View =
+  | "chat"
+  | "agents"
+  | "knowledge"
+  | "news"
+  | "biz"
+  | "projects"
+  | "schedules"
+  | "settings"
+  | "settings-admin";
 
 // ── 外观风格（搬自 frontend-paper 的 ink / clean / night 三套主题）──────────────
 type SfTheme = "ink" | "clean" | "night";
@@ -622,6 +659,63 @@ export default function ProductApp() {
     const list =
       agentsList.length > 0 ? agentsList : await listAgents().catch(() => [] as AgentRecord[]);
     return [...new Set(list.map((a) => String(a.agent_id ?? "")).filter(Boolean))].slice(0, 8);
+  }
+
+  /* ── 项目树快捷操作（仿 ZCode，2026-11-28）：悬停行 → 新建会话 / 编辑项目 ── */
+  const [projectAction, setProjectAction] = useState<
+    { mode: "rename" | "conversation"; projectId: string } | null
+  >(null);
+  const [projectActionValue, setProjectActionValue] = useState("");
+  const [projectActionBusy, setProjectActionBusy] = useState(false);
+
+  async function refreshProjectsTree() {
+    try {
+      setProjectsTree(await withRetry(() => listProjects()));
+    } catch {
+      /* 树刷新失败静默，旧数据继续显示 */
+    }
+  }
+
+  async function submitProjectAction(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!projectAction || projectActionBusy) return;
+    const value = projectActionValue.trim();
+    if (!value) return;
+    setProjectActionBusy(true);
+    try {
+      if (projectAction.mode === "rename") {
+        await withRetry(() => renameProject(projectAction.projectId, value));
+        await refreshProjectsTree();
+        showNotice("项目已重命名");
+      } else {
+        // 项目里新建会话：先建群，再绑定到项目（同 paper 的 createProjectConversation）。
+        const memberIds = await defaultGroupAgentIds();
+        const group = await withRetry(() =>
+          createGroup({
+            name: value.slice(0, 40),
+            kind: "group",
+            agent_ids: memberIds,
+          }),
+        );
+        if (group?.group_id) {
+          await withRetry(() => bindGroupToProject(group.group_id, projectAction.projectId));
+          setActiveGroupId(group.group_id);
+          setActiveTitle(group.name || value);
+          await reloadGroups();
+          await refreshProjectsTree();
+          window.setTimeout(() => composerRef.current?.focus(), 0);
+        } else {
+          showNotice("创建会话失败：后端未返回会话 ID，请重试");
+        }
+      }
+      setProjectAction(null);
+      setProjectActionValue("");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      showNotice(`操作失败：${msg}`);
+    } finally {
+      setProjectActionBusy(false);
+    }
   }
 
   /** 新建对话 → POST /api/groups（真实建群）后进入。
@@ -1486,23 +1580,70 @@ export default function ProductApp() {
                   {filteredProjects.map((project) => {
                     const expanded = !!expandedProjects[project.project_id];
                     const sessions = Array.isArray(project.sessions) ? project.sessions : [];
+                    const actionActive =
+                      projectAction?.projectId === project.project_id ? projectAction.mode : null;
                     return (
                       <Fragment key={project.project_id}>
-                        <button
-                          className="sf-folder-row"
-                          onClick={() =>
-                            setExpandedProjects((all) => ({
-                              ...all,
-                              [project.project_id]: !expanded,
-                            }))
-                          }
-                          aria-expanded={expanded}
-                        >
-                          <ChevronRight size={12} className={expanded ? "sf-rot90" : ""} />
-                          <Folder size={13} />
-                          <span>{project.name || project.project_id}</span>
-                          {sessions.length > 0 && <em className="sf-tree-count">{sessions.length}</em>}
-                        </button>
+                        <div className="sf-folder-item">
+                          <button
+                            className="sf-folder-row"
+                            onClick={() =>
+                              setExpandedProjects((all) => ({
+                                ...all,
+                                [project.project_id]: !expanded,
+                              }))
+                            }
+                            aria-expanded={expanded}
+                          >
+                            <ChevronRight size={12} className={expanded ? "sf-rot90" : ""} />
+                            <Folder size={13} />
+                            <span>{project.name || project.project_id}</span>
+                            {sessions.length > 0 && <em className="sf-tree-count">{sessions.length}</em>}
+                          </button>
+                          {/* 快捷操作（仿 ZCode）：悬停行时出现 —— 新建会话 / 编辑项目 */}
+                          <div className="sf-folder-quick">
+                            <button
+                              type="button"
+                              title="在此项目新建会话"
+                              aria-label="在此项目新建会话"
+                              onClick={() => {
+                                setProjectAction({ mode: "conversation", projectId: project.project_id });
+                                setProjectActionValue("");
+                              }}
+                            >
+                              <MessageSquare size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              title="编辑项目"
+                              aria-label="编辑项目"
+                              onClick={() => {
+                                setProjectAction({ mode: "rename", projectId: project.project_id });
+                                setProjectActionValue(project.name || "");
+                              }}
+                            >
+                              <Pencil size={13} />
+                            </button>
+                          </div>
+                        </div>
+                        {actionActive ? (
+                          <form className="sf-project-action-form" onSubmit={submitProjectAction}>
+                            <input
+                              autoFocus
+                              value={projectActionValue}
+                              onChange={(e) => setProjectActionValue(e.target.value)}
+                              placeholder={
+                                actionActive === "rename" ? "输入新的项目名" : "输入会话名称"
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === "Escape") setProjectAction(null);
+                              }}
+                            />
+                            <button type="submit" disabled={projectActionBusy || !projectActionValue.trim()}>
+                              {projectActionBusy ? "处理中…" : actionActive === "rename" ? "保存" : "创建"}
+                            </button>
+                          </form>
+                        ) : null}
                         {expanded &&
                           (sessions.length === 0 ? (
                             <p className="sf-thread-hint sf-tree-empty">暂无会话</p>
@@ -1989,7 +2130,11 @@ export default function ProductApp() {
         )}
 
         {view === "agents" && <AgentsView />}
-        {view === "knowledge" && <KnowledgeView />}
+        {view === "knowledge" && (
+          <div className="pfp">
+            <PaperKnowledgeView />
+          </div>
+        )}
         {view === "biz" && (
           <BizView
             // 看板同步（2026-11-09）：run 状态签名变化（一轮干完/新任务开跑）→ 静默刷新
@@ -1999,7 +2144,17 @@ export default function ProductApp() {
         {view === "projects" && <MemosView />}
         {view === "news" && <NewsView />}
         {view === "schedules" && <SchedulesView />}
-        {view === "settings" && <SettingsView theme={theme} onTheme={setTheme} />}
+        {view === "settings" && <PaperSettingsView onExitToAdmin={() => setView("settings-admin")} />}
+        {view === "settings-admin" && (
+          <div className="sf-admin-settings-wrap">
+            <div className="sf-admin-settings-bar">
+              <button type="button" className="sf-ghost-btn" onClick={() => setView("settings")}>
+                ← 完整设置
+              </button>
+            </div>
+            <SettingsView theme={theme} onTheme={setTheme} />
+          </div>
+        )}
       </main>
       <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} initialMode={authMode} />
     </div>
@@ -2349,14 +2504,51 @@ function TaskStatusPanel({
     group?.kind === "dm" ||
     (!!group && Array.isArray(group.agent_ids) && group.agent_ids.length === 1 && !group.team_id);
   const dmAgentId = isDm ? group?.agent_ids?.[0] ?? null : null;
-  const [tab, setTab] = useState<"flow" | "team" | "artifacts" | "soul" | "activity">("flow");
+  const [tab, setTab] = useState<"soul" | "run" | "team" | "artifacts">("run");
   // 单聊/群聊切换时把 tab 归位，避免停在对方不存在的页
   useEffect(() => {
     setTab((cur) => {
-      if (isDm) return cur === "soul" || cur === "activity" || cur === "artifacts" ? cur : "soul";
-      return cur === "soul" || cur === "activity" ? "flow" : cur;
+      if (isDm) return cur === "team" ? "soul" : cur;
+      return cur === "soul" ? "team" : cur;
     });
   }, [isDm]);
+
+  // ── ARC 管线观测（paper PipelineView，2026-11-28 迁移）：进 tab 才拉，运行中 10s 轮询 ──
+  const [arcRuns, setArcRuns] = useState<ArcRunCard[]>([]);
+  const [arcView, setArcView] = useState<ArcPipelineView | null>(null);
+  const [arcRunId, setArcRunId] = useState<string | null>(null);
+  const [arcLoading, setArcLoading] = useState(false);
+  const [arcError, setArcError] = useState<string | null>(null);
+  const refreshArc = useCallback(async () => {
+    if (!groupId) return;
+    setArcLoading(true);
+    setArcError(null);
+    try {
+      const runs = await loadArcRuns();
+      setArcRuns(runs);
+      const rid = arcRunId ?? runs[0]?.runId ?? null;
+      if (rid) {
+        setArcRunId(rid);
+        setArcView(await loadArcPipeline(rid));
+      } else {
+        setArcView(null);
+      }
+    } catch (err) {
+      setArcError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setArcLoading(false);
+    }
+  }, [groupId, arcRunId]);
+  useEffect(() => {
+    if (tab !== "run") return;
+    void refreshArc();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, groupId]);
+  useEffect(() => {
+    if (tab !== "run" || arcView?.status !== "running") return;
+    const timer = window.setInterval(() => void refreshArc(), 10_000);
+    return () => window.clearInterval(timer);
+  }, [tab, arcView?.status, refreshArc]);
 
   // ── 单聊「灵魂」：读真实 agent 记录，保存走 PATCH /api/agents/:id ──
   const [soulAgent, setSoulAgent] = useState<AgentRecord | null>(null);
@@ -2458,7 +2650,7 @@ function TaskStatusPanel({
   // 会话切换复位（回到合并视图、默认流程 Tab）
   useEffect(() => {
     setActiveSid(null);
-    setTab("flow");
+    setTab("run");
   }, [groupId]);
 
   // 仅真实运行中才跳秒（不再伪造固定时长）
@@ -2549,17 +2741,26 @@ function TaskStatusPanel({
     : [];
 
   // 胶囊 tab 条：浅色分段控件（对齐参考图的白色高亮块 + 橙色文字）
+  // 双主机三 tab（对齐 paper AgentPanel）：个人=灵魂/执行/产物，团队=编队/执行/产物。
+  // 管线观测并入执行 tab（现场进度 + ARC 23 阶段是同一件事的两段）。
+  const TAB_ICON: Record<string, typeof Brain> = { soul: Brain, run: Layers, team: Users, artifacts: Package };
+  const visibleTabs = (isDm
+    ? [
+        { id: "soul" as const, label: "灵魂" },
+        { id: "run" as const, label: "执行" },
+        { id: "artifacts" as const, label: "产物" },
+      ]
+    : [
+        { id: "team" as const, label: "编队" },
+        { id: "run" as const, label: "执行" },
+        { id: "artifacts" as const, label: "产物" },
+      ]);
   const tabsBar = (
     <nav className="panel-tabbar" aria-label={PANEL.label}>
       <div className="panel-tab-track">
-        {(isDm
-          ? [
-              { id: "soul" as const, label: SOUL.title },
-              { id: "activity" as const, label: SOUL.activity },
-              { id: "artifacts" as const, label: PANEL.tabs[2].label },
-            ]
-          : PANEL.tabs
-        ).map(({ id, label }) => (
+        {visibleTabs.map(({ id, label }) => {
+          const TabIcon = TAB_ICON[id];
+          return (
           <button
             key={id}
             type="button"
@@ -2567,9 +2768,13 @@ function TaskStatusPanel({
             data-active={tab === id ? "true" : undefined}
             onClick={() => setTab(id)}
           >
-            {label}
+            <span className="panel-tab-box">
+              <TabIcon size={16} />
+            </span>
+            <span className="panel-tab-label">{label}</span>
           </button>
-        ))}
+          );
+        })}
       </div>
       <button
         type="button"
@@ -2615,63 +2820,14 @@ function TaskStatusPanel({
 
 
       {tab === "soul" && (
-        <div className="sf-panel-section soul-panel">
-          <div className="soul-card">
-            <AgentAvatar label={soulName || groupName} />
-            <div className="soul-id">
-              <input
-                className="soul-name"
-                value={soulName}
-                onChange={(e) => setSoulName(e.currentTarget.value)}
-                placeholder={SOUL.namePlaceholder}
-              />
-              <small>{String(soulAgent?.role ?? "")}</small>
-            </div>
-            <span
-              className="panel-member-pop-state"
-              data-busy={soulAgent?.status === "running" ? "true" : undefined}
-            >
-              {String(soulAgent?.status ?? RUN_STATUS_TEXT.running)}
-            </span>
-          </div>
-
-          <div className="panel-sec-head">
-            <span>{SOUL.section}</span>
-            {soulDirty && (
-              <button className="panel-sec-link" onClick={() => void saveSoul()} disabled={soulBusy}>
-                {soulBusy ? SOUL.saving : SOUL.save}
-              </button>
-            )}
-          </div>
-          <textarea
-            className="soul-text"
-            rows={14}
-            value={soulText}
-            onChange={(e) => setSoulText(e.currentTarget.value)}
-            placeholder={SOUL.placeholder}
-          />
-          {soulNote && <p className="soul-note">{soulNote}</p>}
-
-          <div className="panel-sec-head">
-            <span>{SOUL.recent}</span>
-          </div>
-          <p className="soul-live">{lastActivityOf(messages, soulName || groupName) || SOUL.empty}</p>
+        /* 用户定调（2026-11-28）：灵魂不得在前端修改 —— 用 paper 的只读 SoulPane
+           替换原来的可编辑表单（编辑走后端与 YAML）。.pfp = paper 面板样式作用域。 */
+        <div className="pfp">
+          <SoulPane agentHint={dmAgentId ?? undefined} />
         </div>
       )}
 
-      {tab === "activity" && (
-        <div className="sf-panel-section soul-activity">
-          {dmActivity.length === 0 ? (
-            <div className="panel-empty">
-              <p>{SOUL.empty}</p>
-            </div>
-          ) : (
-            <TimelineList messages={dmActivity} />
-          )}
-        </div>
-      )}
-
-      {tab === "flow" && (
+      {tab === "run" && (
         <>
           <div className="panel-run">
             <div className="panel-run-top">
@@ -2805,6 +2961,24 @@ function TaskStatusPanel({
               <span> {PANEL.usageCost}</span>
             </div>
           </div>
+
+          {/* ARC 23 阶段管线观测（paper PipelineView）——执行的下半段 */}
+          <div className="pfp">
+            <PipelineView
+              runs={arcRuns}
+              view={arcView}
+              activeRunId={arcRunId}
+              loading={arcLoading}
+              error={arcError}
+              onPickRun={(rid) => {
+                setArcRunId(rid);
+                void loadArcPipeline(rid).then((v) => setArcView(v));
+              }}
+              onRefresh={() => void refreshArc()}
+              readArtifact={(rid, relPath) => readArcArtifact(rid, relPath)}
+              artifactRawUrl={(rid, relPath) => arcArtifactRawUrl(rid, relPath)}
+            />
+          </div>
         </>
       )}
 
@@ -2890,6 +3064,7 @@ function TaskStatusPanel({
           )}
         </>
       )}
+
         </div>
     </div>
   );
@@ -6925,5 +7100,66 @@ function SettingsView({
         )}
       </div>
     </section>
+  );
+}
+
+/* ── paper 设置（2026-11-28 迁移）：16 分区完整设置，.pfp 作用域样式 ──────────────
+   数据经 paper 的 useWorkspace（httpSource）；只取 settings 相关切片。 */
+
+function PaperSettingsView({ onExitToAdmin }: { onExitToAdmin: () => void }) {
+  const ws = useWorkspace();
+  const [section, setSection] = useState<SettingsSection>("profile");
+  const data = ws.data;
+  return (
+    <I18nProvider>
+    <div className="sf-paper-settings pfp">
+      <div className="sf-paper-settings-bar">
+        <button type="button" className="sf-ghost-btn" onClick={onExitToAdmin}>
+          管理员与账号 →
+        </button>
+      </div>
+      <SettingsSheet
+        open={!!data}
+        onClose={onExitToAdmin}
+        section={section}
+        onSection={setSection}
+        settings={data?.settings ?? SETTINGS_SEED}
+        saving={ws.savingSettings}
+        onPatch={(patch) => void ws.patchSettings(patch)}
+        onRescanCli={() => ws.rescanCli()}
+        onTestSsh={(id) => ws.testSsh(id)}
+        onExport={() => {
+          if (!data) return;
+          downloadJson("shadowflow-workspace.json", {
+            exportedAt: new Date().toISOString(),
+            sessions: data.sessions,
+            threads: data.threads,
+            panel: data.panel,
+            policy: data.policy,
+            dag: data.dag,
+            settings: data.settings,
+          });
+        }}
+        onReset={() => ws.reset()}
+        onLoggedOut={() => {
+          window.location.hash = "#/";
+        }}
+      />
+    </div>
+    </I18nProvider>
+  );
+}
+
+/* ── paper 文献库（2026-11-28 迁移）：知识包管理 + 文件/PDF 上传 + 文本检索 ── */
+
+function PaperKnowledgeView() {
+  const [selected, setSelected] = useState<string | undefined>(undefined);
+  return (
+    <I18nProvider>
+      <div className="pfp-know">
+        <KnowledgePane selected={selected} onPick={setSelected} />
+        <KnowledgeLibView selected={selected} />
+      </div>
+    </I18nProvider>
   );
 }

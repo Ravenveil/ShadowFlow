@@ -38,7 +38,7 @@ describe('lib/memory-bank 分流', () => {
     const lib = await import('../检索辅助');
     const packId = randomBytes(16).toString('hex');
     service.createPack('分流包', '', {}, packId);
-    service.ingestTextTyped(packId, '分流验证：本地检索应命中的内容 dispatch-check 7777。', {
+    await service.ingestTextTyped(packId, '分流验证：本地检索应命中的内容 dispatch-check 7777。', {
       source_name: 'd.txt',
     });
     const hits = await lib.fetchMemoryBankHits([packId], '本地检索命中');
@@ -57,7 +57,7 @@ describe('lib/memory-bank 分流', () => {
     const lib = await import('../检索辅助');
     const packId = randomBytes(16).toString('hex');
     service.createPack('py模式包', '', {}, packId);
-    service.ingestTextTyped(packId, 'python 标签不再分流，本地必中 py-mode-check 8888。', {
+    await service.ingestTextTyped(packId, 'python 标签不再分流，本地必中 py-mode-check 8888。', {
       source_name: 'p.txt',
     });
     const hits = await lib.fetchMemoryBankHits([packId], 'py-mode-check');
@@ -71,7 +71,7 @@ describe('lib/memory-bank 分流', () => {
     const lib = await import('../检索辅助');
     const packId = randomBytes(16).toString('hex');
     service.createPack('node模式包', '', {}, packId);
-    service.ingestTextTyped(packId, 'node 模式本地必中 node-mode-check 9999。', { source_name: 'n.txt' });
+    await service.ingestTextTyped(packId, 'node 模式本地必中 node-mode-check 9999。', { source_name: 'n.txt' });
     const hits = await lib.fetchMemoryBankHits([packId], 'node-mode-check');
     expect(hits.length).toBeGreaterThan(0);
     delete process.env.SF_MEMORY_BANK_MODE;

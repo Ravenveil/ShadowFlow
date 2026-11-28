@@ -5,7 +5,7 @@
  *   node --experimental-strip-types --test src/markdown.test.ts
  */
 
-import { test } from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { parseMarkdown, safeHref, stripMarkdown, type MdBlock, type MdInline } from "./markdown.ts";
 
