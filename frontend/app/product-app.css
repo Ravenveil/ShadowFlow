@@ -9872,3 +9872,78 @@ html[data-sf-theme="night"] {
   border-right: 1px solid #ddd8cb;
   background: #f6f3ec;
 }
+
+/* ── MessageRail：聊天区左缘消息流圆点导航（ZCode 式，2026-11-28） ── */
+.sf-msg-rail {
+  position: absolute;
+  left: 10px;
+  top: 18px;
+  bottom: calc(var(--sf-dock-h, 150px) + 28px);
+  width: 14px;
+  z-index: 4;
+  opacity: 0.55;
+  transition: opacity 0.18s;
+}
+.sf-msg-rail:hover,
+.sf-msg-rail:focus-within {
+  opacity: 1;
+}
+.sf-msg-dot {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid #a8a3b0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.14s, background 0.14s, border-color 0.14s;
+}
+.sf-msg-dot.user {
+  background: #ff5e3a;
+  border-color: #ff5e3a;
+}
+.sf-msg-dot:hover {
+  transform: translateX(-50%) scale(1.35);
+  border-color: #17162d;
+}
+.sf-msg-dot[data-active="true"] {
+  transform: translateX(-50%) scale(1.25);
+  border-color: #17162d;
+}
+.sf-msg-dot.user[data-active="true"] {
+  box-shadow: 0 0 0 3px rgba(255, 94, 58, 0.18);
+}
+.sf-msg-preview {
+  position: absolute;
+  left: 22px;
+  width: 280px;
+  padding: 9px 11px;
+  border: 1px solid #d4cec2;
+  border-radius: 10px;
+  background: #fffdfb;
+  box-shadow: 0 8px 24px rgba(20, 19, 26, 0.12);
+  z-index: 6;
+  pointer-events: none;
+}
+.sf-msg-preview strong {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 10.5px;
+  color: #ff5e3a;
+}
+.sf-msg-preview p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #17162d;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.sf-msg-rail[data-empty="true"] {
+  display: none;
+}

@@ -126,6 +126,7 @@ import PolicyMatrix, { type PolicyMatrixValue } from "./src/panel/PolicyMatrix";
 import { stripMarkdown } from "./src/markdown";
 import { AgentAvatar } from "./src/avatar";
 import { TurnRail } from "./src/TurnRail";
+import { MessageRail } from "./src/MessageRail";
 import { COMPOSER } from "./src/content/composer";
 import {
   AGENTS as agents,
@@ -1728,6 +1729,7 @@ export default function ProductApp() {
               </div>
 
               <TurnRail messages={chat.messages} />
+              <MessageRail messages={chat.messages} />
 
               {/* 输入框贴底（2026-11-08 UI 改造）：执行详情已移到右侧第四栏 */}
               <div className="sf-composer-dock">
