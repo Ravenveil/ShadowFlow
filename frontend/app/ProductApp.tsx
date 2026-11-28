@@ -18,6 +18,7 @@ import {
   BookOpen,
   Bot,
   Brain,
+  Clock,
   CalendarClock,
   Check,
   ChevronDown,
@@ -37,6 +38,7 @@ import {
   MessageSquare,
   Mic,
   MoreHorizontal,
+  Library,
   Newspaper,
   Paperclip,
   Pencil,
@@ -56,7 +58,6 @@ import {
   X,
   Zap,
   AlertTriangle,
-  Clock,
   Download,
   Pin,
   Play,
@@ -1250,7 +1251,7 @@ export default function ProductApp() {
             }}
             aria-expanded={view === "chat" && panelOpen}
           >
-            <MessageSquare size={17} />
+            <MessageSquare size={15} />
             <span>对话</span>
             <ChevronDown size={15} />
           </button>
@@ -1258,14 +1259,14 @@ export default function ProductApp() {
 
         <nav className="sf-primary-nav">
           <button className={view === "agents" ? "active" : ""} onClick={() => navigate("agents")}>
-            <Users size={17} />
+            <Users size={15} />
             <span>{viewCopy.agents.title}</span>
           </button>
           <button
             className={view === "knowledge" ? "active" : ""}
             onClick={() => navigate("knowledge")}
           >
-            <BookOpen size={17} />
+            <Library size={15} />
             <span>知识库</span>
           </button>
         </nav>
@@ -1276,14 +1277,14 @@ export default function ProductApp() {
             className={view === "projects" ? "active" : ""}
             onClick={() => navigate("projects")}
           >
-            <LayoutGrid size={15} />
+            <Folder size={15} />
             <span>备忘</span>
           </button>
           <button
             className={view === "schedules" ? "active" : ""}
             onClick={() => navigate("schedules")}
           >
-            <CalendarClock size={15} />
+            <Clock size={15} />
             <span>定时任务</span>
           </button>
           <button className={view === "news" ? "active" : ""} onClick={() => navigate("news")}>
@@ -1297,7 +1298,7 @@ export default function ProductApp() {
             className={view === "settings" ? "active" : ""}
             onClick={() => navigate("settings")}
           >
-            <Settings size={16} />
+            <Settings size={15} />
             <span>设置</span>
           </button>
           {auth.user ? (
