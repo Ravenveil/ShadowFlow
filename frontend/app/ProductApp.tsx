@@ -1245,7 +1245,6 @@ export default function ProductApp() {
             icon={<MessageSquare size={15} />}
             label="对话"
             selected={view === "chat"}
-            chevron
             ariaExpanded={view === "chat" && panelOpen}
             onClick={() => {
               if (view !== "chat") {

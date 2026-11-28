@@ -12,7 +12,6 @@ export function NavCard({
   icon,
   label,
   selected = false,
-  chevron = false,
   onClick,
   ariaExpanded,
   title,
@@ -20,8 +19,6 @@ export function NavCard({
   icon: ReactNode;
   label: string;
   selected?: boolean;
-  /** 选中态右侧的箭头（抽屉型入口显示，如「对话」）。 */
-  chevron?: boolean;
   onClick: () => void;
   ariaExpanded?: boolean;
   title?: string;
@@ -37,7 +34,8 @@ export function NavCard({
     >
       {icon}
       <span className="sf-nav-card-label">{label}</span>
-      {chevron ? <ChevronDownGlyph /> : null}
+      {/* 用户定调（2026-11-28）：箭头跟着选中态走 —— 选中出现，取消选中消失。 */}
+      {selected ? <ChevronDownGlyph /> : null}
     </button>
   );
 }
