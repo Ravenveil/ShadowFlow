@@ -9947,3 +9947,23 @@ html[data-sf-theme="night"] {
 .sf-msg-rail[data-empty="true"] {
   display: none;
 }
+
+/* 管理团队双栏（左 paper TeamPane 式侧栏，右详情）—— 复用文献库的栏格 */
+.sf-pane-cols {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  min-height: 100%;
+}
+.sf-pane-cols > .pane {
+  border-right: 1px solid #ddd8cb;
+  background: #f6f3ec;
+}
+.sf-pane-content {
+  min-width: 0;
+  padding: 0 24px 24px;
+  overflow-y: auto;
+}
+.sf-pane-cols .pane .sf-team-avatars {
+  display: inline-flex;
+  margin-right: 6px;
+}

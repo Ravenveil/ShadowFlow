@@ -1275,12 +1275,6 @@ export default function ProductApp() {
         <div className="sf-rail-section">
           <p>工作空间</p>
           <NavCard
-            icon={<Folder size={15} />}
-            label="备忘"
-            selected={view === "projects"}
-            onClick={() => navigate("projects")}
-          />
-          <NavCard
             icon={<Clock size={15} />}
             label="定时任务"
             selected={view === "schedules"}
@@ -3905,57 +3899,64 @@ function AgentsView() {
   const allTeams: SfTeamRecord[] = [...DEFAULT_TEAMS, ...teams];
   const activeTeam = allTeams.find((t) => t.team_id === activeTeamId) ?? null;
 
+  // 无选中时点亮第一项（paper TeamPane 同款行为）
+  useEffect(() => {
+    if (!activeTeamId && allTeams.length) setActiveTeamId(allTeams[0].team_id);
+  });
+
   return (
-    <section className="sf-subview">
-      <div className="sf-subview-intro">
-        <div>
-          <p>{TEAMS.kicker}</p>
-          <h1>{TEAMS.title}</h1>
-          <span>{TEAMS.blurb}</span>
+    /* 2026-11-28：左 = paper TeamPane 式团队列表侧栏（抄自 paper），右 = 团队运营详情 */
+    <div className="sf-pane-cols pfp">
+      <aside className="pane" aria-label={TEAMS.pickerTitle}>
+        <div className="pane-scroll" role="listbox">
+          {allTeams.map((team) => {
+            const members = team.agent_ids ?? [];
+            return (
+              <button
+                key={team.team_id}
+                type="button"
+                className="pane-row"
+                data-active={activeTeamId === team.team_id ? 'true' : undefined}
+                aria-pressed={activeTeamId === team.team_id}
+                onClick={() => setActiveTeamId(team.team_id)}
+              >
+                <span className="sf-team-avatars">
+                  {members.slice(0, 4).map((id) => (
+                    <AgentAvatar key={id} label={id} small />
+                  ))}
+                </span>
+                <span className="pane-row-text">
+                  <strong>{team.name}</strong>
+                  <small>
+                    {members.length} {TEAMS.memberUnit}
+                  </small>
+                </span>
+              </button>
+            );
+          })}
+          {state === 'loading' && <div className="pane-state">{TEAMS.loading}</div>}
+          {state === 'error' && <div className="pane-state">{TEAMS.loadFailed}</div>}
         </div>
-      </div>
+      </aside>
 
-      <div className="sf-team-picker" role="listbox" aria-label={TEAMS.pickerTitle}>
-        {allTeams.map((team) => {
-          const members = team.agent_ids ?? [];
-          return (
-            <button
-              key={team.team_id}
-              type="button"
-              role="option"
-              aria-selected={activeTeamId === team.team_id}
-              data-active={activeTeamId === team.team_id ? "true" : undefined}
-              className="sf-team-card"
-              title={team.description || team.name}
-              onClick={() => setActiveTeamId(team.team_id)}
-            >
-              <span className="sf-team-avatars">
-                {members.slice(0, 4).map((id) => (
-                  <AgentAvatar key={id} label={id} small />
-                ))}
-              </span>
-              <span className="sf-team-body">
-                <strong>{team.name}</strong>
-                <small>
-                  {members.length} {TEAMS.memberUnit}
-                </small>
-              </span>
-            </button>
-          );
-        })}
-        {state === "loading" && <p className="sf-team-note">{TEAMS.loading}</p>}
-        {state === "error" && <p className="sf-team-note">{TEAMS.loadFailed}</p>}
+      <div className="sf-pane-content">
+        <div className="sf-subview-intro">
+          <div>
+            <p>{TEAMS.kicker}</p>
+            <h1>{TEAMS.title}</h1>
+            <span>{TEAMS.blurb}</span>
+          </div>
+        </div>
+        {activeTeam ? (
+          <TeamOpsSection
+            team={activeTeam}
+            groupId={groupByTeam[activeTeam.team_id]}
+          />
+        ) : (
+          state === 'ready' && <p className="sf-team-note">{TEAMS.pickHint}</p>
+        )}
       </div>
-
-      {activeTeam ? (
-        <TeamOpsSection
-          team={activeTeam}
-          groupId={groupByTeam[activeTeam.team_id]}
-        />
-      ) : (
-        state === "ready" && <p className="sf-team-note">{TEAMS.pickHint}</p>
-      )}
-    </section>
+    </div>
   );
 }
 
