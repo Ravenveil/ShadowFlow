@@ -125,11 +125,20 @@ domains/memory/handoff-model.ts      domains/commerce/merchant-model.ts
 - 领域错误必须在 adapter/兼容层翻译成原有 HTTP 错误类（如 `raiseRule()` 把 `MerchantDomainError` → `MerchantError(400)`），**不能让路由的 `instanceof` 判断失效变成 500**。
 - 迁移期间：**新代码一律写进新结构，禁止往旧位置加文件**；兼容层删除单独一步、单独确认，不做一次性大爆炸移动。
 
-**前端（`frontend/src`）**
+**前端（`frontend/app`，2026-11-28 起唯一前端）**
 
-- `api/` 只做 fetch 与形状映射，不放业务判断；`store/` 只放状态，不直接 fetch。
-- `neo/`（Neo 界面体系）与 `pages/`（路由级页面）不互相 import 内部实现。
-- 组件不自己拼后端 URL；一律经 `api/`。
+> 前端三分时代（app/legacy/paper）已结束：paper 并入 app、legacy 删除
+> （commit `4cb01114`），legacy 时代的前端约束（`api/`、`neo/`、`pages/`）随之作废。
+
+- `frontend/app` 是 Figma 设计稿导入 + paper 功能并入的单前端：
+  - `ProductApp.tsx` + `product-app.css`：工作台单体（会话抽屉/项目树/右侧栏三 tab）。
+  - `src/shared/data/http/*`：数据层唯一真源（`client.ts` 的 ROUTES 表收敛所有端点路径）。
+  - `src/settings/`：paper 迁入的完整设置（14 分区）。
+  - `src/business/knowledge/`：文献库（memory-bank：PDF 上传/检索带出处）。
+  - `src/runtime/panel/`：右侧栏观测组件（ARC `PipelineView` 并入「执行」tab）。
+- paper 迁入组件的 CSS 一律走 `.pfp` 作用域前缀（`src/shared/styles/*-scoped.css`），
+  不与 app 原生 `sf-*` / `panel-*` 类冲突；**灵魂在前端只读**（编辑走后端 YAML）。
+- 验证：`cd frontend/app && npx tsc --noEmit && npx vitest run`。
 
 **通用**
 
@@ -141,7 +150,7 @@ domains/memory/handoff-model.ts      domains/commerce/merchant-model.ts
   一旦含业务规则，必须进 `domains/<域>/model`（判据同 §5）。
 - `docs/` 不入库（见 `.gitignore`）。仓库根的 `documentation/` 存放入库的开发文档（`CONTRIBUTING.md` / `ARCHITECTURE.md` / `README.zh.md` / `CHANGELOG.md`）；各层另有 `AGENTS.md`。
 
-## 九、现状盘点（2026-11-20 按代码实测修订）
+## 九、现状盘点（2026-11-20 按代码实测修订；路径以 `application/<域>` 为准，2026-11-24 起域已从 `domains/` 迁至 `application/`）
 
 ### 9.1 已迁移域（`backend/node/src/domains/`）
 
@@ -184,13 +193,13 @@ model 纯净 / use_cases 边界 / lib 不反向依赖 routes（白名单仅
 ## 十、验收（每批改动都要过）
 
 ```bash
-cd backend/node && npx tsc --noEmit && npx vitest run      # 后端：类型 + 全量
-cd frontend   && npx tsc --noEmit && npx vitest run        # 前端：类型 + 全量
+cd backend/node  && npx tsc --noEmit && npx vitest run      # 后端：类型 + 全量
+cd frontend/app  && npx tsc --noEmit && npx vitest run      # 前端：类型 + 全量
 node scripts/arch-check.mjs                                 # 红线门禁（CI 同款）
 ```
 
 - **零回归**是硬门槛：基线数字只许增（新增测试）不许减。
-- UI 改动必须同步对应测试用例（`frontend/src/neo/__tests__` 等）。
+- UI 改动必须同步对应测试用例（`frontend/app/src/shared/data/*.test.ts` 等）。
 - 提交按批、带 pathspec（`git commit -- <只我的文件>`），一批一个主题。
 
 ## 十一、参考
