@@ -94,3 +94,57 @@ export function atomicWrite(file: string, content: string): void {
   fs.writeFileSync(tmp, content, 'utf-8');
   fs.renameSync(tmp, file);
 }
+
+// ── 翻译讲解稿（包目录下独立子目录，与不可变 blobs 分离） ───────────────────
+
+const SOURCE_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
+
+function validateSourceId(sourceId: string): void {
+  if (!SOURCE_ID_RE.test(sourceId)) {
+    throw new MemoryBankError('INVALID_SOURCE_ID', 'Invalid source id for translation');
+  }
+}
+
+export function translationDir(packId: string): string {
+  return path.join(packDir(packId), 'translations');
+}
+
+export function translationJsonPath(packId: string, sourceId: string): string {
+  validateSourceId(sourceId);
+  return path.join(translationDir(packId), `${sourceId}.manuscript.json`);
+}
+
+export function translationMarkdownPath(packId: string, sourceId: string): string {
+  validateSourceId(sourceId);
+  return path.join(translationDir(packId), `${sourceId}.manuscript.md`);
+}
+
+export function writeTranslationManuscript(
+  packId: string,
+  sourceId: string,
+  payload: { manuscript: unknown; markdown: string },
+): { jsonPath: string; markdownPath: string } {
+  const jsonPath = translationJsonPath(packId, sourceId);
+  const markdownPath = translationMarkdownPath(packId, sourceId);
+  atomicWrite(jsonPath, JSON.stringify(payload.manuscript, null, 2));
+  atomicWrite(markdownPath, payload.markdown);
+  return { jsonPath, markdownPath };
+}
+
+export function readTranslationManuscript(
+  packId: string,
+  sourceId: string,
+): { manuscript: unknown; markdown: string } | null {
+  const jsonPath = translationJsonPath(packId, sourceId);
+  const markdownPath = translationMarkdownPath(packId, sourceId);
+  if (!fs.existsSync(jsonPath)) return null;
+  return {
+    manuscript: JSON.parse(fs.readFileSync(jsonPath, 'utf-8')) as unknown,
+    markdown: fs.existsSync(markdownPath) ? fs.readFileSync(markdownPath, 'utf-8') : '',
+  };
+}
+
+/** 候选检测只读存在性，不解析稿件内容。 */
+export function hasTranslationManuscript(packId: string, sourceId: string): boolean {
+  return fs.existsSync(translationJsonPath(packId, sourceId));
+}

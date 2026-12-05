@@ -1,0 +1,26 @@
+{
+  "schema": "shadowflow.workflow/v1",
+  "id": "arc-paper-pipeline",
+  "title": "Autonomous Paper Pipeline (8 phases)",
+  "note": "Generic workflow definition. Backend must not know 'arc'. Only steps/edges/roles/tools/gates.",
+  "steps": [
+    { "id": "s1-scope",      "title": "选题与范围",   "role": "coordinator",      "tools": ["web.search"],                         "gate": null },
+    { "id": "s2-literature", "title": "文献调研",     "role": "literature-scout", "tools": ["openalex", "semantic-scholar", "arxiv"], "gate": "approve" },
+    { "id": "s3-synthesis",  "title": "综合与精读",   "role": "synthesizer",      "tools": ["pdf.read"],                           "gate": null },
+    { "id": "s4-exp-design", "title": "实验设计",     "role": "experiment-designer", "tools": ["gpu.detect", "sandbox.plan"],       "gate": "approve" },
+    { "id": "s5-exp-run",    "title": "实验执行",     "role": "experiment-runner", "tools": ["sandbox.run", "gpu.exec"],           "gate": null },
+    { "id": "s6-analysis",   "title": "分析与决策",   "role": "analyst",           "tools": ["stats.analyze", "decision.gate"],     "gate": null },
+    { "id": "s7-write",      "title": "论文写作",     "role": "writer",            "tools": ["latex.render", "figure.gen"],         "gate": null },
+    { "id": "s8-finalize",   "title": "核查与最终化", "role": "finalizer",         "tools": ["citation.verify", "integrity.audit"], "gate": "approve" }
+  ],
+  "edges": [
+    { "from": "s1-scope",      "to": "s2-literature", "kind": "sequential" },
+    { "from": "s2-literature", "to": "s3-synthesis",  "kind": "approve" },
+    { "from": "s3-synthesis",  "to": "s4-exp-design", "kind": "sequential" },
+    { "from": "s4-exp-design", "to": "s5-exp-run",    "kind": "approve" },
+    { "from": "s5-exp-run",    "to": "s6-analysis",   "kind": "sequential" },
+    { "from": "s6-analysis",   "to": "s7-write",      "kind": "sequential" },
+    { "from": "s7-write",      "to": "s8-finalize",   "kind": "approve" },
+    { "from": "s8-finalize",   "to": "s7-write",      "kind": "conditional", "max_retries": 3 }
+  ]
+}

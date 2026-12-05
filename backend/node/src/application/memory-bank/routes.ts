@@ -19,6 +19,25 @@ import * as service from './service';
 import { MemoryBankError, isMemoryBankError, memoryBankErrorHandler } from './errors';
 import { LIMITS, mimeForExtension, MEMORY_CONFIG } from './config';
 import type { SourceDict } from './types';
+import {
+  hasTranslationManuscript,
+  readTranslationManuscript,
+  writeTranslationManuscript,
+} from './paths';
+import { parsePdfUnits } from './parsers/pdf';
+import { loadAgent } from '../agents/infra-yaml';
+import { TRANSLATION_AGENT_ID } from '../translation/model/translation-explain';
+import { TRANSLATION_AGENT_ID as TRANSLATION_PROMPT_AGENT_ID } from '../translation/model/translation-prompt';
+import { generateTranslationFromPdf } from '../translation/use_cases/generate-translation-explain';
+import { listTranslationCandidates } from '../translation/use_cases/list-translation-candidates';
+import {
+  decideTranslationQuestion,
+  requestTranslationQuestion,
+  type TranslationDecision,
+} from '../translation/use_cases/request-translation-question';
+import { publishGroupEvent } from '../conversations/infra-event-bus';
+import { getGroup } from '../conversations/infra-groups-store';
+import { callTranslationLlm } from '../adapters/transport/translation-llm.adapter';
 
 function traceId(): string {
   return `trace-${Math.random().toString(16).slice(2).padStart(12, '0').slice(0, 12)}`;
@@ -211,6 +230,74 @@ function parseMultipart(req: Request): Promise<FormidableResult> {
   });
 }
 
+// ── 翻译讲解稿 ───────────────────────────────────────────────────────────────
+
+function loadTranslationPersona(): string {
+  const loaded = loadAgent(TRANSLATION_AGENT_ID);
+  if ('error' in loaded) {
+    throw new MemoryBankError('AGENT_NOT_FOUND', loaded.error, 500);
+  }
+  return loaded.persona;
+}
+
+function parseTranslationBody(body: unknown): {
+  provider?: string;
+  apiKey?: string;
+  model?: string;
+} {
+  const b = (body ?? {}) as Record<string, unknown>;
+  return {
+    ...(typeof b.provider === 'string' && b.provider.trim() ? { provider: b.provider.trim() } : {}),
+    ...(typeof b.api_key === 'string' && b.api_key ? { apiKey: b.api_key } : {}),
+    ...(typeof b.model === 'string' && b.model.trim() ? { model: b.model.trim() } : {}),
+  };
+}
+
+function parseTranslationQuestionBody(body: unknown): { groupId: string } {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const groupId = typeof b.group_id === 'string' ? b.group_id.trim() : '';
+  if (!groupId) {
+    throw new MemoryBankError('INVALID_TRANSLATION_DM', 'group_id is required', 400);
+  }
+  return { groupId };
+}
+
+function parseTranslationDecisionBody(body: unknown): {
+  decision: TranslationDecision;
+  sourceIds: string[];
+} {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const decision = b.decision === 'generate' || b.decision === 'skip' ? b.decision : null;
+  if (!decision) {
+    throw new MemoryBankError('INVALID_TRANSLATION_DECISION', 'decision must be generate or skip', 400);
+  }
+  const sourceIds = Array.isArray(b.source_ids)
+    ? b.source_ids.filter((id): id is string => typeof id === 'string' && Boolean(id))
+    : [];
+  if (decision === 'generate' && sourceIds.length === 0) {
+    throw new MemoryBankError('INVALID_TRANSLATION_DECISION', 'source_ids is required to generate', 400);
+  }
+  return { decision, sourceIds };
+}
+
+/** 提问卡只允许推给翻译讲解员自己的 DM，避免生成多个会话。 */
+function assertTranslationDm(groupId: string): void {
+  const group = getGroup(groupId);
+  if (
+    !group ||
+    group.kind !== 'dm' ||
+    group.archived ||
+    group.agent_ids.length !== 1 ||
+    group.agent_ids[0] !== TRANSLATION_PROMPT_AGENT_ID
+  ) {
+    throw new MemoryBankError(
+      'INVALID_TRANSLATION_DM',
+      `Translation questions only target the ${TRANSLATION_PROMPT_AGENT_ID} direct chat`,
+      400,
+    );
+  }
+}
+
 // ── Router 组装 ──────────────────────────────────────────────────────────────
 
 export function createMemoryBankRouter(): Router {
@@ -341,6 +428,97 @@ export function createMemoryBankRouter(): Router {
       res.setHeader('Content-Type', mimeType || mimeForExtension(''));
       res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
       res.send(data);
+    }),
+  );
+
+  // 12. POST /packs/:packId/sources/:sourceId/translation → 201
+  router.post(
+    '/packs/:packId/sources/:sourceId/translation',
+    sync(async (req, res) => {
+      const { packId, sourceId } = req.params;
+      const source = service.getSource(packId, sourceId);
+      if (source.extension !== '.pdf') {
+        throw new MemoryBankError(
+          'UNSUPPORTED_TRANSLATION_SOURCE',
+          'Translation explanation currently supports PDF sources only',
+          400,
+        );
+      }
+      const blob = service.readBlob(packId, source.checksum);
+      const opts = parseTranslationBody(req.body);
+      const result = await generateTranslationFromPdf(
+        {
+          packId,
+          sourceId,
+          sourceTitle: source.source_name || source.filename,
+          ...opts,
+          pdf: blob.data,
+        },
+        {
+          loadPersona: loadTranslationPersona,
+          parsePdf: async (data) => parsePdfUnits(source.filename, data),
+          callLlm: callTranslationLlm,
+          writeManuscript: writeTranslationManuscript,
+        },
+      );
+      res.status(201).json(envelope(result));
+    }),
+  );
+
+  // 13. GET /packs/:packId/sources/:sourceId/translation
+  router.get(
+    '/packs/:packId/sources/:sourceId/translation',
+    sync((req, res) => {
+      service.getSource(req.params.packId, req.params.sourceId);
+      const saved = readTranslationManuscript(req.params.packId, req.params.sourceId);
+      res.json(envelope({ found: saved !== null, ...(saved ?? {}) }));
+    }),
+  );
+
+  // 14. GET /packs/:packId/translation-candidates —— PDF 且尚未生成稿件的候选
+  const translationCandidateDeps = {
+    listSources: (packId: string) => service.listSources(packId),
+    hasManuscript: (packId: string, sourceId: string) => hasTranslationManuscript(packId, sourceId),
+  };
+  const publishQuestionEvent = (groupId: string, event: { type: string; data: unknown }): void => {
+    publishGroupEvent(groupId, { type: event.type, data: event.data });
+  };
+
+  router.get(
+    '/packs/:packId/translation-candidates',
+    sync((req, res) => {
+      const candidates = listTranslationCandidates(req.params.packId, translationCandidateDeps);
+      res.json(envelope({ candidates }));
+    }),
+  );
+
+  // 15. POST /packs/:packId/translation-question —— 向唯一翻译讲解员 DM 推提问卡
+  router.post(
+    '/packs/:packId/translation-question',
+    sync((req, res) => {
+      const { groupId } = parseTranslationQuestionBody(req.body);
+      assertTranslationDm(groupId);
+      const result = requestTranslationQuestion(
+        { packId: req.params.packId, groupId },
+        {
+          listCandidates: (packId) => listTranslationCandidates(packId, translationCandidateDeps),
+          publish: publishQuestionEvent,
+        },
+      );
+      res.json(envelope(result));
+    }),
+  );
+
+  // 16. POST /packs/:packId/translation-questions/:questionId/decide —— 生成/跳过回执
+  router.post(
+    '/packs/:packId/translation-questions/:questionId/decide',
+    sync((req, res) => {
+      const { decision, sourceIds } = parseTranslationDecisionBody(req.body);
+      const result = decideTranslationQuestion(
+        { questionId: req.params.questionId, decision, sourceIds },
+        { publish: publishQuestionEvent },
+      );
+      res.json(envelope(result));
     }),
   );
 

@@ -81,6 +81,16 @@ export const ROUTES = {
   mcpProbe: '/api/mcp/probe',
 
   packs: '/api/memory-bank/packs',
+  /** 单篇 PDF 的逐段翻译讲解稿（生成 / 读取）。 */
+  packTranslation: (packId: string, sourceId: string) =>
+    `/api/memory-bank/packs/${encodeURIComponent(packId)}/sources/${encodeURIComponent(sourceId)}/translation`,
+  /** harness 主动询问：候选扫描、推送提问卡、回写决定。 */
+  packTranslationCandidates: (packId: string) =>
+    `/api/memory-bank/packs/${encodeURIComponent(packId)}/translation-candidates`,
+  packTranslationQuestion: (packId: string) =>
+    `/api/memory-bank/packs/${encodeURIComponent(packId)}/translation-question`,
+  packTranslationQuestionDecision: (packId: string, questionId: string) =>
+    `/api/memory-bank/packs/${encodeURIComponent(packId)}/translation-questions/${encodeURIComponent(questionId)}/decide`,
   asr: '/api/asr/transcribe',
 
   /** 账号与会话（见 http/auth.ts；对应 routes/system/auth.ts）。 */

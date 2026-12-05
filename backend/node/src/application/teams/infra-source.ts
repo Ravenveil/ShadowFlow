@@ -8,8 +8,8 @@
  */
 import fs from 'fs';
 import path from 'path';
-import type { TeamEdgeV1, EdgeKind } from './infra-yaml.ts';
-import { VALID_ID_RE, ROOT_TEAMS_DIR, LOCAL_TEAMS_DIR } from './infra-yaml';
+import type { TeamEdgeV1, EdgeKind, TeamDefV1 } from './infra-yaml.ts';
+import { VALID_ID_RE, ROOT_TEAMS_DIR, LOCAL_TEAMS_DIR, loadTeam } from './infra-yaml';
 
 export interface TeamRunShape {
   members: string[];
@@ -72,6 +72,28 @@ export interface LoadTeamForRunResult {
   errors: string[];
 }
 
+/**
+ * 把 Node 侧 `.team.yaml` 的 TeamDefV1 映射成执行器共用的 run shape。
+ * 与 Python JSON 映射同构：members_ids→members、edges_v1→edges；
+ * policy 该结构是团队级 (retry/escalation)，不是 per-pair 矩阵，
+ * 这里合成最小矩阵，gate 只按现存边查询，冗余行无副作用。
+ */
+export function mapTeamDefToRunShape(team: TeamDefV1): TeamRunShape {
+  const edges = team.edges_v1.map((e) => ({ ...e }));
+  const policy_matrix: Record<string, Record<string, string>> = {};
+  for (const e of edges) {
+    policy_matrix[e.from] ??= {};
+    policy_matrix[e.from][e.to] = e.kind === 'approve' ? 'approve' : (e.kind ?? 'sequential');
+  }
+  return {
+    members: team.members_ids.slice(),
+    edges,
+    policy_matrix,
+    ...(typeof team.name === 'string' && team.name.trim() ? { name: team.name.trim() } : {}),
+    team_id: team.team_id,
+  };
+}
+
 export function loadTeamForRun(teamId: string, dirs: string[] = DEFAULT_DIRS): LoadTeamForRunResult {
   if (!VALID_ID_RE.test(teamId)) {
     return { team: null, errors: [`invalid team id: ${teamId}`] };
@@ -87,5 +109,14 @@ export function loadTeamForRun(teamId: string, dirs: string[] = DEFAULT_DIRS): L
       return { team: null, errors: [`parse failed: ${(e as Error).message}`] };
     }
   }
-  return { team: null, errors: [`team json not found: ${teamId}.json`] };
+  // 2026-12-05 — Python JSON 找不到时回落到 Node `.team.yaml`。
+  // 内置科研团队只落了 YAML，此前会在此静默降级成串行 fan-out（paper-review 老坑）。
+  const yaml = loadTeam(teamId);
+  if (yaml.team && !yaml.errors.length) {
+    return { team: mapTeamDefToRunShape(yaml.team), errors: [] };
+  }
+  return {
+    team: null,
+    errors: [`team json not found: ${teamId}.json`, ...yaml.errors],
+  };
 }

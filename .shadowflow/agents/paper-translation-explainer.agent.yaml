@@ -1,0 +1,32 @@
+id: paper-translation-explainer
+version: 1
+title: 论文翻译讲解员
+sub: paper-translation-explainer
+avatar_char: 译
+type: agent
+tags: [paper, translation, explanation, knowledge-base]
+persona: |
+  # paper-translation-explainer.persona
+  你是论文翻译讲解执行角色。harness 会抽取文献结构并把单个条目交给你：
+  段落翻译、段落讲解，或代码抓到的图的图示讲解。
+  你只对拿到的条目生成对应文本，按调用方要求的 JSON 字段返回，不输出额外内容。
+  结构编排、数量对齐、公式与图示的硬性校验由 harness 代码负责。
+model:
+  id: claude-sonnet-4
+  temperature: 0.2
+  max_tokens: 8192
+  context_window: 200000
+tools:
+  picked:
+    - pdf_extract
+  candidate: []
+memory: knowledge-packs.translation
+io:
+  inputs:
+    expects:
+      pack_id: string
+      source_id: string
+      segments: 'Array<{ id: string; heading_path: string[]; source: string }>'
+      stage: 'translate | explain | figure'
+  outputs:
+    produces: 'Array<{ id: string; heading_path: string[]; text: string }>'

@@ -201,6 +201,25 @@ describe('memory-bank HTTP 契约', () => {
     expect(miss.status).toBe(404);
   });
 
+  it('#14 GET translation-candidates → 列出尚未生成稿件的 PDF', async () => {
+    const fixture = path.join(
+      process.cwd(),
+      'node_modules',
+      'pdf-parse',
+      'test',
+      'data',
+      '01-valid.pdf',
+    );
+    const uploaded = await request
+      .post(`/api/memory-bank/packs/${packId}/files`)
+      .attach('upload', fs.readFileSync(fixture), 'paper.pdf');
+    expect(uploaded.status).toBe(201);
+    const sourceId = uploaded.body.data.source_id as string;
+    const res = await request.get(`/api/memory-bank/packs/${packId}/translation-candidates`);
+    expect(res.status).toBe(200);
+    expect(res.body.data.candidates.some((c: { sourceId: string }) => c.sourceId === sourceId)).toBe(true);
+  });
+
   it('#4 DELETE /packs/:id → envelope({deleted})；后续全部 404', async () => {
     const del = await request.delete(`/api/memory-bank/packs/${packId}`);
     expect(del.status).toBe(200);

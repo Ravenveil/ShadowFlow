@@ -187,6 +187,23 @@ export const KNOWLEDGE = {
   ragBackend: (b: string) => `检索引擎：${b}`,
   /* 文件类型提示（legacy 空态文案） */
   supportHint: '支持 TXT / MD / CSV / JSON / HTML / XLSX / DOCX / PDF / 图片',
+  /* 文件夹树 + 翻译讲解稿 */
+  folderAll: '全部文献',
+  folderUnclassified: '未分类',
+  selectPdf: '选择 PDF',
+  generate: '生成翻译讲解稿',
+  generating: (done: number, total: number) => `生成中 ${done}/${total}…`,
+  generateFailed: (name: string) => `生成失败：${name}`,
+  generated: (n: number) => `已生成 ${n} 篇讲解稿`,
+  openManuscript: '查看稿件',
+  noManuscript: '这篇文献还没有讲解稿。',
+  loadingManuscript: '正在读取稿件…',
+  manuscriptTitle: (name: string) => `翻译讲解稿 · ${name}`,
+  columnSource: '原文',
+  columnTranslation: '译文',
+  columnExplanation: '讲解',
+  figureExplanation: '图示讲解',
+  formulaHint: '公式统一用 LaTeX 书写',
 };
 
 /** 定时任务（/api/schedules） */

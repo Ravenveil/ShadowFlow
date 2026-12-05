@@ -677,6 +677,110 @@ button.subview-card:hover {
   align-items: start;
 }
 
+.pfp .kb-cols--library {
+  grid-template-columns: 190px minmax(220px, 1fr) minmax(320px, 1.3fr);
+}
+
+.pfp .kb-tree {
+  max-height: 620px;
+  overflow: auto;
+  padding-right: 6px;
+}
+
+.pfp .kb-treerow {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  margin-bottom: 2px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pfp .kb-treerow:hover {
+  background: var(--bg-2);
+}
+
+.pfp .kb-treerow[data-active='true'] {
+  border-color: var(--accent);
+  background: var(--bg-2);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.pfp .kb-colhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pfp .kb-srccheck {
+  width: 14px;
+  height: 14px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.pfp .kb-manuscript {
+  max-height: 620px;
+  overflow: auto;
+  padding-right: 6px;
+}
+
+.pfp .kb-mssection {
+  margin-bottom: 18px;
+}
+
+.pfp .kb-msheading {
+  margin: 12px 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.pfp .kb-msgrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.pfp .kb-mscell {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.pfp .kb-mscell:nth-child(3n) {
+  border-right: none;
+}
+
+.pfp .kb-mshead {
+  background: var(--bg-2);
+  color: var(--ink-3);
+  font-weight: 700;
+}
+
+.pfp .kb-msfigure {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  font-size: 12px;
+}
+
 .pfp .kb-coltitle {
   margin: 0 0 8px;
   font-size: 11px;

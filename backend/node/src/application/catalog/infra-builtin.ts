@@ -28,13 +28,14 @@ export interface BuiltinTemplateSpec {
 /** 内置模板清单（新增模板只改这里 + 放一份 JSON）。 */
 export const BUILTIN_TEMPLATES: readonly BuiltinTemplateSpec[] = [
   {
-    app_id: 'app-auto-research-cloud',
-    file: 'app-auto-research-cloud.blueprint.json',
-    scope_hint: 'team_member_candidate',
-  },
-  {
     app_id: 'app-t04-hydrogen-team',
     file: 'app-t04-hydrogen-team.blueprint.json',
+    scope_hint: 'team_member_candidate',
+  },
+  // 2026-12-05 — 内置科研论文团：8 个自有 agent + DAG，前端「一键即用」。
+  {
+    app_id: 'app-internal-research',
+    file: 'app-internal-research.blueprint.json',
     scope_hint: 'team_member_candidate',
   },
 ] as const;

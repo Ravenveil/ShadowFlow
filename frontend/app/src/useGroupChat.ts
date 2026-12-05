@@ -26,6 +26,7 @@ import {
   type TimelineMessage,
   type UserAttachment,
 } from "./chat-api";
+import { TRANSLATION_AGENT_NAME } from "./shared/content/app";
 import {
   applyPatchToList,
   deriveWaitingApproval,
@@ -218,6 +219,56 @@ export function useGroupChat(groupId: string | null): GroupChat {
         typingTimerRef.current = setTimeout(() => {
           setSnapshot((cur) => ({ ...cur, typing: null }));
         }, TYPING_TIMEOUT_MS);
+      } else if (msg.event === "translation.question") {
+        let data: {
+          question_id?: string;
+          pack_id?: string;
+          agent_id?: string;
+          rules?: string[];
+          candidates?: TimelineMessage["candidates"];
+          created_at?: string;
+        } | null = null;
+        try {
+          data = JSON.parse(msg.data);
+        } catch {
+          return;
+        }
+        if (!data?.question_id) return;
+        const id = `translation-question-${data.question_id}`;
+        const tl: TimelineMessage = {
+          id,
+          kind: "question_card",
+          turn_id: id,
+          ts: Date.parse(data.created_at ?? "") || Date.now(),
+          question_id: data.question_id,
+          pack_id: data.pack_id,
+          rules: data.rules ?? [],
+          candidates: data.candidates ?? [],
+          question_status: "pending",
+          agent_name: TRANSLATION_AGENT_NAME,
+        };
+        setSnapshot((cur) => ({ ...cur, messages: upsertMessage(cur.messages, tl) }));
+      } else if (msg.event === "translation.question.resolved") {
+        let data: { question_id?: string; decision?: string; source_ids?: string[] } | null = null;
+        try {
+          data = JSON.parse(msg.data);
+        } catch {
+          return;
+        }
+        if (!data?.question_id) return;
+        setSnapshot((cur) => ({
+          ...cur,
+          messages: cur.messages.map((message) =>
+            message.question_id === data.question_id
+              ? {
+                  ...message,
+                  question_status: "resolved",
+                  question_decision: data.decision,
+                  selected_source_ids: data.source_ids ?? [],
+                }
+              : message,
+          ),
+        }));
       }
       // 其它帧：忽略（additive，不打扰聊天流）
     };

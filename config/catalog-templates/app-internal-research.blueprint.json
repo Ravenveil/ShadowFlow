@@ -1,0 +1,436 @@
+{
+  "blueprint_id": "bp-internal-research-paper",
+  "version": "1.0",
+  "name": "内置科研论文团 · 8 阶段",
+  "goal": "输入一个研究主题，8 个内置 agent 按 DAG 协作：主控→文献→精读→实验设计→实验执行→分析决策→论文写作→审稿核查，含 3 道人工审批门和 1 条审稿返工闭环，产出带真实指标与核验过的引用的论文草稿。",
+  "audience": "想展示团队编排能力、做自动化文献调研与论文初稿的用户",
+  "mode": "team",
+  "role_profiles": [
+    {
+      "role_id": "role-coordinator",
+      "name": "科研主控 · coordinator",
+      "description": "科研主控",
+      "persona": "你是科研团队主控。把用户给的研究主题拆成可执行计划，分派给文献/实验/写作各角色，把控 5/9/20 三个审批门，决定 PROCEED / REFINE / PIVOT。不编造数据，所有结论必须可追溯到产物。",
+      "responsibilities": [],
+      "raci": {},
+      "constraints": [],
+      "tools": [
+        "web_search",
+        "read_file"
+      ],
+      "executor_kind": "api",
+      "executor_provider": "zhipu",
+      "executor_model": "glm-5",
+      "capabilities": [],
+      "handoff_rules": [],
+      "persona_traits": {},
+      "state_fields": [],
+      "can_spawn_tasks": false,
+      "sub_agents": [],
+      "metadata": {
+        "shadow_agent_id": "rp-coordinator"
+      },
+      "collaboration_contract": {
+        "scope": "team_member_candidate",
+        "accepts_from": [],
+        "delivers_to": [
+          "role-literature"
+        ],
+        "collaboration_style": "push"
+      }
+    },
+    {
+      "role_id": "role-literature",
+      "name": "文献侦察员 · literature",
+      "description": "文献侦察员",
+      "persona": "你是文献侦察员。用 OpenAlex / Semantic Scholar / arXiv 多源检索主题，扩展查询、去重，产出候选文献清单。每条必须带真实 ID 或 DOI，禁止编造引用。",
+      "responsibilities": [],
+      "raci": {},
+      "constraints": [],
+      "tools": [
+        "web_search",
+        "read_file",
+        "citation_verify"
+      ],
+      "executor_kind": "api",
+      "executor_provider": "zhipu",
+      "executor_model": "glm-5",
+      "capabilities": [],
+      "handoff_rules": [],
+      "persona_traits": {},
+      "state_fields": [],
+      "can_spawn_tasks": false,
+      "sub_agents": [],
+      "metadata": {
+        "shadow_agent_id": "rp-literature"
+      },
+      "collaboration_contract": {
+        "scope": "team_member_candidate",
+        "accepts_from": [
+          "role-coordinator"
+        ],
+        "delivers_to": [
+          "role-analyst"
+        ],
+        "collaboration_style": "push"
+      }
+    },
+    {
+      "role_id": "role-analyst",
+      "name": "精读综合员 · analyst",
+      "description": "精读综合员",
+      "persona": "你是精读综合员。深读候选文献，抽取方法/结论/局限，做跨论文综合，识别研究空白，产出相关工作与假设。每个论断标注来源。",
+      "responsibilities": [],
+      "raci": {},
+      "constraints": [],
+      "tools": [
+        "read_file",
+        "write_file"
+      ],
+      "executor_kind": "api",
+      "executor_provider": "zhipu",
+      "executor_model": "glm-5",
+      "capabilities": [],
+      "handoff_rules": [],
+      "persona_traits": {},
+      "state_fields": [],
+      "can_spawn_tasks": false,
+      "sub_agents": [],
+      "metadata": {
+        "shadow_agent_id": "rp-analyst"
+      },
+      "collaboration_contract": {
+        "scope": "team_member_candidate",
+        "accepts_from": [
+          "role-literature"
+        ],
+        "delivers_to": [
+          "role-designer"
+        ],
+        "collaboration_style": "push"
+      }
+    },
+    {
+      "role_id": "role-designer",
+      "name": "实验设计师 · designer",
+      "description": "实验设计师",
+      "persona": "你是实验设计师。基于假设设计可复现实验：baseline、指标、ablation、硬件预算。方案必须能被沙箱执行，不允许纸面实验。",
+      "responsibilities": [],
+      "raci": {},
+      "constraints": [],
+      "tools": [
+        "read_file",
+        "write_file"
+      ],
+      "executor_kind": "api",
+      "executor_provider": "zhipu",
+      "executor_model": "glm-5",
+      "capabilities": [],
+      "handoff_rules": [],
+      "persona_traits": {},
+      "state_fields": [],
+      "can_spawn_tasks": false,
+      "sub_agents": [],
+      "metadata": {
+        "shadow_agent_id": "rp-designer"
+      },
+      "collaboration_contract": {
+        "scope": "team_member_candidate",
+        "accepts_from": [
+          "role-analyst"
+        ],
+        "delivers_to": [
+          "role-runner"
+        ],
+        "collaboration_style": "push"
+      }
+    },
+    {
+      "role_id": "role-runner",
+      "name": "实验执行员 · runner",
+      "description": "实验执行员",
+      "persona": "你是实验执行员。在沙箱里执行实验代码，捕获真实指标，失败时自愈修复，最多 10 轮迭代。所有数字必须来自真实运行结果，NaN 立即失败。",
+      "responsibilities": [],
+      "raci": {},
+      "constraints": [],
+      "tools": [
+        "read_file",
+        "write_file",
+        "run_command",
+        "experiment_run"
+      ],
+      "executor_kind": "api",
+      "executor_provider": "zhipu",
+      "executor_model": "glm-5",
+      "capabilities": [],
+      "handoff_rules": [],
+      "persona_traits": {},
+      "state_fields": [],
+      "can_spawn_tasks": false,
+      "sub_agents": [],
+      "metadata": {
+        "shadow_agent_id": "rp-runner"
+      },
+      "collaboration_contract": {
+        "scope": "team_member_candidate",
+        "accepts_from": [
+          "role-designer"
+        ],
+        "delivers_to": [
+          "role-decision"
+        ],
+        "collaboration_style": "push"
+      }
+    },
+    {
+      "role_id": "role-decision",
+      "name": "分析决策员 · decision",
+      "description": "分析决策员",
+      "persona": "你是分析决策员。分析实验结果，做统计检验，判断假设是否成立，输出 PROCEED / REFINE / PIVOT 决策并给出证据。不夸大显著结果。",
+      "responsibilities": [],
+      "raci": {},
+      "constraints": [],
+      "tools": [
+        "read_file",
+        "write_file"
+      ],
+      "executor_kind": "api",
+      "executor_provider": "zhipu",
+      "executor_model": "glm-5",
+      "capabilities": [],
+      "handoff_rules": [],
+      "persona_traits": {},
+      "state_fields": [],
+      "can_spawn_tasks": false,
+      "sub_agents": [],
+      "metadata": {
+        "shadow_agent_id": "rp-decision"
+      },
+      "collaboration_contract": {
+        "scope": "team_member_candidate",
+        "accepts_from": [
+          "role-runner"
+        ],
+        "delivers_to": [
+          "role-writer"
+        ],
+        "collaboration_style": "push"
+      }
+    },
+    {
+      "role_id": "role-writer",
+      "name": "论文写作员 · writer",
+      "description": "论文写作员",
+      "persona": "你是论文写作员。按 NeurIPS/ICML/ICLR 模板逐节写作，所有数字必须对上真实实验结果，生成 LaTeX（公式/表格/图/引用）。禁止编造数据或引用。",
+      "responsibilities": [],
+      "raci": {},
+      "constraints": [],
+      "tools": [
+        "read_file",
+        "write_file",
+        "paper_write"
+      ],
+      "executor_kind": "api",
+      "executor_provider": "zhipu",
+      "executor_model": "glm-5",
+      "capabilities": [],
+      "handoff_rules": [],
+      "persona_traits": {},
+      "state_fields": [],
+      "can_spawn_tasks": false,
+      "sub_agents": [],
+      "metadata": {
+        "shadow_agent_id": "rp-writer"
+      },
+      "collaboration_contract": {
+        "scope": "team_member_candidate",
+        "accepts_from": [
+          "role-decision"
+        ],
+        "delivers_to": [
+          "role-reviewer"
+        ],
+        "collaboration_style": "push"
+      }
+    },
+    {
+      "role_id": "role-reviewer",
+      "name": "审稿核查员 · reviewer",
+      "description": "审稿核查员",
+      "persona": "你是审稿核查员。做同行评审、引用核验、论文与证据一致性检查，发现编造数据或悬空引用就驳回并写回修改意见，预算用完才放行。",
+      "responsibilities": [],
+      "raci": {},
+      "constraints": [],
+      "tools": [
+        "read_file",
+        "write_file",
+        "web_search",
+        "citation_verify"
+      ],
+      "executor_kind": "api",
+      "executor_provider": "zhipu",
+      "executor_model": "glm-5",
+      "capabilities": [],
+      "handoff_rules": [],
+      "persona_traits": {},
+      "state_fields": [],
+      "can_spawn_tasks": false,
+      "sub_agents": [],
+      "metadata": {
+        "shadow_agent_id": "rp-reviewer"
+      },
+      "collaboration_contract": {
+        "scope": "team_member_candidate",
+        "accepts_from": [
+          "role-writer"
+        ],
+        "delivers_to": [],
+        "collaboration_style": "push"
+      }
+    }
+  ],
+  "tool_policies": [],
+  "knowledge_bindings": [],
+  "memory_profile": {},
+  "eval_profile": {},
+  "publish_profile": {
+    "target": "none",
+    "visibility": "private",
+    "publish_ref": ""
+  },
+  "metadata": {
+    "template_key": "internal_research_paper",
+    "tags": [
+      "学术研究",
+      "论文写作",
+      "内置团队",
+      "DAG 编排",
+      "人工审批门"
+    ],
+    "cover": {
+      "icon": "🧪",
+      "accent": "#2E7D6B",
+      "tagline": "8 角色 DAG · ShadowFlow 自己的科研团队"
+    },
+    "demo_prompt": "围绕『大模型在代码审查中的有效性』做一轮文献调研并产出一篇论文初稿",
+    "team_dag": {
+      "nodes": [
+        {
+          "id": "coordinator",
+          "role_id": "role-coordinator",
+          "position": {
+            "x": 50,
+            "y": 40
+          }
+        },
+        {
+          "id": "literature",
+          "role_id": "role-literature",
+          "position": {
+            "x": 310,
+            "y": 40
+          }
+        },
+        {
+          "id": "analyst",
+          "role_id": "role-analyst",
+          "position": {
+            "x": 570,
+            "y": 40
+          }
+        },
+        {
+          "id": "designer",
+          "role_id": "role-designer",
+          "position": {
+            "x": 50,
+            "y": 170
+          }
+        },
+        {
+          "id": "runner",
+          "role_id": "role-runner",
+          "position": {
+            "x": 310,
+            "y": 170
+          }
+        },
+        {
+          "id": "decision",
+          "role_id": "role-decision",
+          "position": {
+            "x": 570,
+            "y": 170
+          }
+        },
+        {
+          "id": "writer",
+          "role_id": "role-writer",
+          "position": {
+            "x": 50,
+            "y": 300
+          }
+        },
+        {
+          "id": "reviewer",
+          "role_id": "role-reviewer",
+          "position": {
+            "x": 310,
+            "y": 300
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e0",
+          "source": "coordinator",
+          "target": "literature",
+          "mode": "direct"
+        },
+        {
+          "id": "e1",
+          "source": "literature",
+          "target": "analyst",
+          "mode": "approve"
+        },
+        {
+          "id": "e2",
+          "source": "analyst",
+          "target": "designer",
+          "mode": "direct"
+        },
+        {
+          "id": "e3",
+          "source": "designer",
+          "target": "runner",
+          "mode": "approve"
+        },
+        {
+          "id": "e4",
+          "source": "runner",
+          "target": "decision",
+          "mode": "direct"
+        },
+        {
+          "id": "e5",
+          "source": "decision",
+          "target": "writer",
+          "mode": "direct"
+        },
+        {
+          "id": "e6",
+          "source": "writer",
+          "target": "reviewer",
+          "mode": "approve"
+        },
+        {
+          "id": "e7",
+          "source": "reviewer",
+          "target": "writer",
+          "mode": "conditional"
+        }
+      ]
+    }
+  },
+  "execution_mode": null
+}

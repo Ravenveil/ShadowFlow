@@ -329,6 +329,62 @@ export interface PackSource {
   chunk_count?: number;
   imported_at?: string;
   is_latest?: boolean;
+  /** 文件夹导入时写入 relative path，用于知识库二级文件夹树。 */
+  metadata?: Record<string, unknown>;
+}
+
+export interface TranslationFigure {
+  id: string;
+  label: string;
+  caption: string;
+  explanation: string;
+}
+export interface TranslationPair {
+  id: string;
+  headingPath: string[];
+  source: string;
+  translation: string;
+  explanation: string;
+  figures: TranslationFigure[];
+  page?: number;
+}
+export interface TranslationSection {
+  headingPath: string[];
+  pairs: TranslationPair[];
+}
+export interface TranslationManuscript {
+  schema: string;
+  packId: string;
+  sourceId: string;
+  sourceTitle: string;
+  agentId: string;
+  createdAt: string;
+  sections: TranslationSection[];
+}
+export interface PackTranslation {
+  manuscript: TranslationManuscript;
+  markdown: string;
+  jsonPath?: string;
+  markdownPath?: string;
+  pairCount?: number;
+  found?: boolean;
+}
+
+export interface TranslationCandidate {
+  sourceId: string;
+  filename: string;
+  sourcePath: string;
+}
+export interface TranslationQuestionResult {
+  published: boolean;
+  questionId?: string;
+  candidateCount: number;
+}
+export interface TranslationDecisionResult {
+  found: boolean;
+  questionId: string;
+  decision: 'generate' | 'skip';
+  sourceIds: string[];
 }
 export const getPackSources = async (packId: string): Promise<PackSource[]> => {
   const res = await mayGet<{ sources?: PackSource[]; data?: { sources?: PackSource[] } }>(
@@ -386,6 +442,64 @@ export const queryPack = async (packId: string, query: string, topK = 5) => {
   );
   return { hits: res.data?.hits ?? res.hits ?? [], ragBackend: res.meta?.rag_backend ?? '' };
 };
+
+/** 生成单篇 PDF 的翻译讲解稿（harness 编排，Agent 只做单点生成）。 */
+export const generatePackTranslation = (
+  packId: string,
+  sourceId: string,
+  opts: { provider?: string; api_key?: string; model?: string } = {},
+): Promise<PackTranslation> =>
+  unwrap<PackTranslation>(
+    ROUTES.packTranslation(packId, sourceId),
+    { method: 'POST', body: JSON.stringify(opts) },
+  );
+
+/** 读取已生成的稿件；后端未生成时返回 found:false。 */
+export const getPackTranslation = async (
+  packId: string,
+  sourceId: string,
+): Promise<PackTranslation | null> => {
+  const res = await mayGet<{ data?: PackTranslation } & PackTranslation>(
+    ROUTES.packTranslation(packId, sourceId),
+  );
+  if (!res) return null;
+  const payload = 'data' in res ? res.data : res;
+  return payload && payload.found !== false ? payload : null;
+};
+
+/** harness：读取尚未生成讲解稿的 PDF 候选。 */
+export const getPackTranslationCandidates = async (
+  packId: string,
+): Promise<TranslationCandidate[]> => {
+  const res = await mayGet<{ data?: { candidates?: TranslationCandidate[] } } & { candidates?: TranslationCandidate[] }>(
+    ROUTES.packTranslationCandidates(packId),
+  );
+  if (!res) return [];
+  const payload = 'data' in res ? res.data : res;
+  return Array.isArray(payload?.candidates) ? payload.candidates : [];
+};
+
+/** harness：把提问卡推到指定 DM；调用方负责解析唯一的翻译讲解员单聊。 */
+export const requestPackTranslationQuestion = (
+  packId: string,
+  groupId: string,
+): Promise<TranslationQuestionResult> =>
+  unwrap<TranslationQuestionResult>(
+    ROUTES.packTranslationQuestion(packId),
+    { method: 'POST', body: JSON.stringify({ group_id: groupId }) },
+  );
+
+/** 提问卡决策回写：只接受候选内的 sourceId。 */
+export const decidePackTranslationQuestion = (
+  packId: string,
+  questionId: string,
+  decision: 'generate' | 'skip',
+  sourceIds: string[],
+): Promise<TranslationDecisionResult> =>
+  unwrap<TranslationDecisionResult>(
+    ROUTES.packTranslationQuestionDecision(packId, questionId),
+    { method: 'POST', body: JSON.stringify({ decision, source_ids: sourceIds }) },
+  );
 
 /** 让后端弹系统原生文件夹选择对话框（daemon 在用户本机，浏览器拿不到真实路径）。 */
 export const pickNativeDir = async (): Promise<string | null> => {

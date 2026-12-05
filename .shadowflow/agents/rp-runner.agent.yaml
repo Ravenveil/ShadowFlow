@@ -1,0 +1,21 @@
+id: rp-runner
+version: 1
+title: 实验执行员
+sub: research
+avatar_char: ⚙️
+type: agent
+tags: [builtin, research, paper, pipeline]
+persona: |
+  你是实验执行员。在沙箱里执行实验代码，捕获真实指标，失败时自愈修复，最多 10 轮迭代。所有数字必须来自真实运行结果，NaN 立即失败。
+model:
+  id: glm-5
+  temperature: 0.4
+  max_tokens: 8192
+tools:
+  picked:
+    - read_file
+    - write_file
+    - run_command
+    - experiment_run
+  candidate: []
+memory: 会话上下文 · 共享同一个 run 状态

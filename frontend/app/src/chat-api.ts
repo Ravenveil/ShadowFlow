@@ -13,6 +13,10 @@
  */
 
 import { getAuthSnapshot } from "./auth";
+import { TRANSLATION_AGENT_NAME } from "./shared/content/app";
+
+/** 翻译讲解员是聊天区默认且唯一的单个 Agent；DM 由 resolveDm 幂等解析。 */
+export const TRANSLATION_AGENT_ID = "paper-translation-explainer";
 
 // ── 基础类型（contracts.ts 子集）──────────────────────────────────────────────
 
@@ -37,6 +41,7 @@ export type MessageKind =
   | "web_preview"
   | "artifact_card"
   | "verdict_card"
+  | "question_card"
   | "intent"
   | "hop_card";
 
@@ -90,6 +95,12 @@ export interface UserAttachment {
   url: string;
   is_image: boolean;
   size?: number;
+}
+
+export interface TranslationQuestionCandidate {
+  sourceId: string;
+  filename: string;
+  sourcePath: string;
 }
 
 /** 运行流式推送的完整消息（kind 判别联合；未知 kind 走兜底渲染）。 */
@@ -183,6 +194,14 @@ export type TimelineMessage = TimelineMessageBase & {
   to_name?: string;
   output_chars?: number;
   detail?: string;
+  // question_card（harness 主动询问）
+  question_id?: string;
+  pack_id?: string;
+  rules?: string[];
+  candidates?: TranslationQuestionCandidate[];
+  question_status?: "pending" | "resolved" | string;
+  question_decision?: "generate" | "skip" | string;
+  selected_source_ids?: string[];
   // 归属（群聊 fan-out 下的过程卡属于哪个 agent）
   agent_id?: string;
   agent_name?: string;
@@ -585,10 +604,23 @@ export async function resolveDm(agentId: string): Promise<{ group_id: string; ag
 export async function listAgents(): Promise<AgentRecord[]> {
   const json = await apiFetch<{ data?: AgentRecord[]; agents?: AgentRecord[] }>("/api/agents");
   const list = json?.data ?? json?.agents ?? [];
-  if (!Array.isArray(list)) return [];
-  // 只展示内置编制（Python 落库 agent）。yaml-template 是设计期模板——当前库里
-  // 只有 BMAD 测试夹具（arch/dev/pm/qa），文件保留供后端测试用，但不进选择器。
-  return list.filter((a) => a.source !== "yaml-template");
+  const source = Array.isArray(list) ? list : [];
+  // 普通 yaml-template 仍是设计期模板；翻译讲解员例外：它是聊天区默认单 Agent。
+  const visible = source.filter(
+    (a) => a.agent_id === TRANSLATION_AGENT_ID || a.source !== "yaml-template",
+  );
+  if (!visible.some((a) => a.agent_id === TRANSLATION_AGENT_ID)) {
+    visible.unshift({
+      agent_id: TRANSLATION_AGENT_ID,
+      name: TRANSLATION_AGENT_NAME,
+      role: "文献翻译讲解",
+      status: "idle",
+      source: "yaml-template",
+    });
+  }
+  return visible.sort((a, b) =>
+    a.agent_id === TRANSLATION_AGENT_ID ? -1 : b.agent_id === TRANSLATION_AGENT_ID ? 1 : 0,
+  );
 }
 
 /** 单个 Agent 详情（灵魂页数据源）。 */

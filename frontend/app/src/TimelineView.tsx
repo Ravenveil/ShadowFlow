@@ -27,6 +27,7 @@ import {
   ThumbsUp,
 } from "lucide-react";
 import { chatAssetUrl, type DiffLine, type StepRow, type TimelineMessage } from "./chat-api";
+import { TIMELINE } from "./shared/content/app";
 import { approvalSignalOf } from "./message-patches";
 import { AgentAvatar } from "./avatar";
 import { Markdown } from "./markdown-render";
@@ -214,8 +215,109 @@ export function userVisibleText(text: string): string {
   return text;
 }
 
+export type TranslationQuestionDecisionHandler = (
+  message: TimelineMessage,
+  decision: "generate" | "skip",
+  sourceIds: string[],
+) => void | Promise<void>;
+
+/** harness 提问卡：规则文案随事件下发，候选由用户勾选后回写决定。 */
+function TranslationQuestionCard({
+  msg,
+  onDecision,
+}: {
+  msg: TimelineMessage;
+  onDecision?: TranslationQuestionDecisionHandler;
+}) {
+  const candidates = msg.candidates ?? [];
+  const [selected, setSelected] = useState<Set<string>>(
+    () => new Set(candidates.map((candidate) => candidate.sourceId)),
+  );
+
+  if (msg.question_status === "resolved") {
+    return (
+      <div className="sf-tl-verdict">
+        <strong>{TIMELINE.translationQuestionResolved}</strong>
+        <em className={`sf-tl-badge ${msg.question_decision === "generate" ? "ok" : "err"}`}>
+          {msg.question_decision === "generate"
+            ? TIMELINE.translationQuestionGenerated(msg.selected_source_ids?.length ?? 0)
+            : TIMELINE.translationQuestionSkipped}
+        </em>
+      </div>
+    );
+  }
+
+  const toggle = (id: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  return (
+    <article className="sf-plan">
+      <div className="sf-plan-head">
+        <span>
+          <FileText size={15} /> {TIMELINE.translationQuestionTitle}
+        </span>
+        <small>{TIMELINE.translationQuestionCount(candidates.length)}</small>
+      </div>
+      {(msg.rules ?? []).map((rule, index) => (
+        <div className="sf-plan-row" key={`rule-${index}`}>
+          <span>{index + 1}</span>
+          <div>
+            <small>{rule}</small>
+          </div>
+        </div>
+      ))}
+      {candidates.map((candidate) => (
+        <label className="sf-plan-row" key={candidate.sourceId}>
+          <input
+            type="checkbox"
+            checked={selected.has(candidate.sourceId)}
+            onChange={() => toggle(candidate.sourceId)}
+            aria-label={`选择 ${candidate.filename}`}
+          />
+          <div>
+            <strong>{candidate.filename}</strong>
+            {candidate.sourcePath ? <small>{candidate.sourcePath}</small> : null}
+          </div>
+        </label>
+      ))}
+      <div className="sf-plan-row">
+        <button
+          className="sf-link-btn"
+          type="button"
+          onClick={() => void onDecision?.(msg, "skip", [])}
+        >
+          {TIMELINE.translationQuestionSkip}
+        </button>
+        <button
+          className="sf-link-btn"
+          type="button"
+          data-primary="true"
+          disabled={selected.size === 0}
+          onClick={() => void onDecision?.(msg, "generate", [...selected])}
+        >
+          {TIMELINE.translationQuestionGenerate}
+        </button>
+      </div>
+    </article>
+  );
+}
+
 /** 单条时间线消息渲染。inBlock=true 表示已包在 Agent 一轮卡里（头部/头像由卡渲染）。 */
-export function TimelineRow({ msg, inBlock = false }: { msg: TimelineMessage; inBlock?: boolean }) {
+export function TimelineRow({
+  msg,
+  inBlock = false,
+  onQuestionDecision,
+}: {
+  msg: TimelineMessage;
+  inBlock?: boolean;
+  onQuestionDecision?: TranslationQuestionDecisionHandler;
+}) {
   switch (msg.kind) {
     case "user_turn":
       return (
@@ -395,6 +497,9 @@ export function TimelineRow({ msg, inBlock = false }: { msg: TimelineMessage; in
           ))}
         </div>
       );
+
+    case "question_card":
+      return <TranslationQuestionCard msg={msg} onDecision={onQuestionDecision} />;
 
     case "diff_panel":
     case "file_diff":
@@ -632,7 +737,15 @@ function dayKey(ts: number): string {
 const DIVIDER_GAP_MS = 30 * 60_000;
 
 /** 一张 Agent 回合卡：头部（头像/名字/时间）→ 过程条（思考/工具）→ 正文 → 收尾行。 */
-function AgentTurn({ msgs, who }: { msgs: TimelineMessage[]; who: MsgWho }) {
+function AgentTurn({
+  msgs,
+  who,
+  onQuestionDecision,
+}: {
+  msgs: TimelineMessage[];
+  who: MsgWho;
+  onQuestionDecision?: TranslationQuestionDecisionHandler;
+}) {
   const name = who.name || "Agent";
   return (
     <article className="sf-agent-message sf-agent-turn">
@@ -643,7 +756,7 @@ function AgentTurn({ msgs, who }: { msgs: TimelineMessage[]; who: MsgWho }) {
           <span>{fmtClock(msgs[0].ts)}</span>
         </div>
         {msgs.map((m) => (
-          <TimelineRow key={m.id} msg={m} inBlock />
+          <TimelineRow key={m.id} msg={m} inBlock onQuestionDecision={onQuestionDecision} />
         ))}
       </div>
     </article>
@@ -651,7 +764,13 @@ function AgentTurn({ msgs, who }: { msgs: TimelineMessage[]; who: MsgWho }) {
 }
 
 /** 时间线列表：一轮一卡分组 + 跨天/长间隔时间分隔 + 逐块渲染。 */
-export function TimelineList({ messages }: { messages: TimelineMessage[] }) {
+export function TimelineList({
+  messages,
+  onQuestionDecision,
+}: {
+  messages: TimelineMessage[];
+  onQuestionDecision?: TranslationQuestionDecisionHandler;
+}) {
   const rows = groupTurnRows(messages);
   let lastTs = 0;
   return (
@@ -670,7 +789,11 @@ export function TimelineList({ messages }: { messages: TimelineMessage[] }) {
                 <span>{fmtDay(startTs)}</span>
               </div>
             )}
-            {row.kind === "turn" ? <AgentTurn msgs={row.msgs} who={row.who} /> : <TimelineRow msg={row.msg} />}
+            {row.kind === "turn" ? (
+              <AgentTurn msgs={row.msgs} who={row.who} onQuestionDecision={onQuestionDecision} />
+            ) : (
+              <TimelineRow msg={row.msg} onQuestionDecision={onQuestionDecision} />
+            )}
           </Fragment>
         );
       })}

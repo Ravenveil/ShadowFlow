@@ -201,6 +201,15 @@ export function runWithBuiltinContext<T>(
 }
 
 /**
+ * 读取当前 turn 注入的 scope。供同一 runtime 内的扩展工具包（如 research）
+ * 复用同一个 ALS —— 它们不该各起一套 context，否则 runtime 只包了 builtin
+ * 一处，扩展执行器永远读不到 workspace。
+ */
+export function getBuiltinExecutorScope(): BuiltinExecutorScope | undefined {
+  return _builtinAls.getStore();
+}
+
+/**
  * Register all builtin executors against Lane 1's tool-runner module
  * registry. Idempotent — safe to call multiple times (last write wins per
  * tool name).

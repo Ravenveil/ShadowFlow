@@ -1,0 +1,34 @@
+id: research-paper-team
+version: 1
+name: 内置科研论文团队
+description: 8 大步对齐 ARC 的内置科研团队：主控→文献→精读→实验设计→实验执行→决策→写作→审稿核查，三道审批门 + 一条返工闭环
+mode: dag
+policy:
+  retry: 3
+  escalation: rp_coordinator
+  timeout_per_step_ms: 7200000
+members:
+  - rp-coordinator
+  - rp-literature
+  - rp-analyst
+  - rp-designer
+  - rp-runner
+  - rp-decision
+  - rp-writer
+  - rp-reviewer
+edges:
+  - { from: rp-coordinator, to: rp-literature, kind: sequential }
+  - { from: rp-literature, to: rp-analyst, kind: approve }
+  - { from: rp-analyst, to: rp-designer, kind: sequential }
+  - { from: rp-designer, to: rp-runner, kind: approve }
+  - { from: rp-runner, to: rp-decision, kind: sequential }
+  - { from: rp-decision, to: rp-writer, kind: sequential }
+  - { from: rp-writer, to: rp-reviewer, kind: approve }
+  - { from: rp-reviewer, to: rp-writer, kind: conditional }
+dag_layout:
+  mode: auto
+  nodes: []
+  viewport:
+    zoom: 1.0
+    pan_x: 0
+    pan_y: 0

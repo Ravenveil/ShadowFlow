@@ -48,6 +48,8 @@ import { ToolRegistry } from '../../application/runtime/tool-spec';
 import { PermissionPolicyV2 } from '../../application/runtime/permission-policy-v2';
 import { ToolRunner, registerToolExecutor } from '../../application/runtime/tool-runner';
 import { builtinTools, registerBuiltinExecutors } from '../../application/runtime/tools/builtin';
+import { researchTools, registerResearchExecutors } from '../../application/runtime/tools/research';
+import { loadAgent } from '../../application/agents/infra-yaml';
 import type { UsageStamp } from '../../application/analytics/infra-token-usage';
 import { buildTurnThread } from '../../application/runtime/turn-thread';
 import { loadTeamForRun } from '../../application/teams/infra-source';
@@ -723,6 +725,23 @@ export function agentToolNames(hasRemote: boolean): readonly string[] {
 }
 
 /**
+ * 2026-12-05 — 单个 agent 的可见工具 = 基础文件工具 + 它自己 yaml 里 picked 的扩展工具。
+ * 科研工具（citation_verify / experiment_run / paper_write）就是这样按 agent 配置
+ * 注入的：普通 agent 的 picked 不含它们 → 看不到；科研 agent 配了 → 自动可见。
+ * 后端没有 "research agent" 字样分支，完全由配置驱动。
+ */
+export function toolsForAgentConfig(agentId: string, hasRemote: boolean): readonly string[] {
+  const base = agentToolNames(hasRemote);
+  const loaded = loadAgent(agentId);
+  if ('error' in loaded) return base;
+  const picked = loaded.tools?.picked ?? [];
+  // 只接纳系统里真实存在 spec 的工具名（builtin + research），杜绝 yaml 瞎填。
+  const known = new Set([...builtinTools, ...researchTools].map((t) => t.name));
+  const extra = picked.filter((n) => known.has(n) && !base.includes(n as never));
+  return [...base, ...extra];
+}
+
+/**
  * 单节点工具循环上限。ConversationRuntime 默认 50 是组装场景（一条 goal 走完
  * 5 步流）的值；群聊一个 DAG 节点跑 50 轮会把 token 烧穿，10 轮足够
  * 「读 → 改 → 写 → 复核」。
@@ -739,6 +758,9 @@ let builtinExecutorsRegistered = false;
 function ensureBuiltinExecutors(): void {
   if (builtinExecutorsRegistered) return;
   registerBuiltinExecutors(registerToolExecutor);
+  // 2026-12-05 — 科研工具包随 builtin 一起注册执行器（spec 仍按 agent 白名单
+  // 单独注入，所以普通 agent 看不到它们）。注册本身无副作用。
+  registerResearchExecutors();
   builtinExecutorsRegistered = true;
 }
 
@@ -783,12 +805,12 @@ interface RunAgentTurnArgs {
  */
 function buildAgentToolLoopStream(a: RunAgentTurnArgs): AsyncGenerator<TurnChunk> {
   ensureBuiltinExecutors();
-  // 本轮可见工具（配置了 SSH 主机才会多出 remote_shell）
-  const toolNames = agentToolNames(Boolean(readSshConfig()));
+  // 本轮可见工具 = 基础文件工具 + 该 agent yaml picked 的扩展工具（SSH 主机才多 remote_shell）。
+  const toolNames = toolsForAgentConfig(a.agentId, Boolean(readSshConfig()));
   const toolNameSet: ReadonlySet<string> = new Set(toolNames);
-  // 按白名单从 builtinTools 里挑「真实 spec」（带完整 input_schema）。
+  // 按白名单从 builtin + research 两个池挑「真实 spec」（带完整 input_schema）。
   // 不要学 assembler.ts 的 permissive 空 schema —— 那会让模型瞎填参数。
-  const specs = builtinTools.filter((t) => toolNameSet.has(t.name));
+  const specs = [...builtinTools, ...researchTools].filter((t) => toolNameSet.has(t.name));
   // 群聊没有 toolApprovals 通道：'prompt' 会在 tool-runner 里降级成 deny
   // （等于没接），所以白名单里的工具全部显式 allow。
   // remote_shell 的额外防线在执行器自身：路径钉死 remoteDir + 远端专属黑名单。

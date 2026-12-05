@@ -8,6 +8,8 @@
  */
 import type { PolicyState, Session } from '@/shared/data/types';
 
+export const TRANSLATION_AGENT_NAME = '翻译讲解员';
+
 export interface RailItem {
   id: string;
   label: string;
@@ -295,6 +297,14 @@ export const TIMELINE = {
   stepPanel: '执行步骤',
   plan: '执行计划',
   rationale: '思路',
+  /* 翻译讲解员 harness 提问卡 */
+  translationQuestionTitle: '是否为这些 PDF 生成翻译讲解稿？',
+  translationQuestionCount: (n: number) => `检测到 ${n} 篇未生成稿件`,
+  translationQuestionSkip: '暂不生成',
+  translationQuestionGenerate: '生成讲解稿',
+  translationQuestionResolved: '翻译讲解提问已处理',
+  translationQuestionGenerated: (n: number) => `生成 ${n} 篇`,
+  translationQuestionSkipped: '已跳过',
 
   /* 消息反馈（搬 legacy NeoMsgFeedback） */
   feedbackUp: '有用',
